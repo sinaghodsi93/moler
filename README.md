@@ -12,6 +12,12 @@
   Universal macOS App (Apple Silicon <code>arm64</code> + Intel <code>x86_64</code>) · Native SwiftUI · Centralized Design Token System
 </p>
 
+<p align="center">
+  <a href="https://sinaghodsi93.github.io/moler/"><strong>Website &amp; Download</strong></a> ·
+  <a href="https://github.com/sinaghodsi93/moler/releases/latest"><strong>Latest Release</strong></a> ·
+  <a href="https://github.com/tw93/mole"><strong>Powered by Mole</strong></a>
+</p>
+
 ---
 
 ## Highlights

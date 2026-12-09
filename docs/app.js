@@ -1,32 +1,32 @@
 (() => {
   const SCREENS = {
     "smart-care": {
-      src: "assets/01-smart-care.jpg",
+      src: "assets/01-smart-care.webp",
       alt: "Moler Smart Care screen with 3D mascot and orbital Scan button",
       caption: "Smart Care runs caches, maintenance checks, and leftover scans together behind a live 3-stage progress bar."
     },
     cleanup: {
-      src: "assets/02-cleanup.jpg",
+      src: "assets/02-cleanup.webp",
       alt: "Moler Cleanup screen with Scan Options disclosure",
       caption: "Cleanup previews every cache and leftover in an interactive Donut breakdown with one-click Whitelist shields."
     },
     "space-lens": {
-      src: "assets/04-space-lens.jpg",
+      src: "assets/04-space-lens.webp",
       alt: "Moler Space Lens screen with 3D peeking mascot",
       caption: "Space Lens maps your startup disk or any folder in a proportional 2D treemap with a Largest Files spotlight."
     },
     "system-health": {
-      src: "assets/05-system-health.jpg",
+      src: "assets/05-system-health.webp",
       alt: "Moler System Health cockpit with CPU cores, Memory Composition, and Free Up RAM",
       caption: "System Health streams per-core CPU bars, Memory Composition, Disk I/O, Network, Battery, and one-click Free Up RAM."
     },
     performance: {
-      src: "assets/03-performance.jpg",
+      src: "assets/03-performance.webp",
       alt: "Moler Performance and Maintenance screen with 19 toggles and Free Up RAM",
       caption: "Performance gives you 19 safe macOS maintenance routines with dry-run previews and persistent skip switches."
     },
     settings: {
-      src: "assets/06-settings.jpg",
+      src: "assets/06-settings.webp",
       alt: "Moler Settings screen controlling Launch at Login, Menu Bar monitor, Touch ID, and Mole engine",
       caption: "Settings controls Launch at Login, the custom Moler Menu Bar monitor, Touch ID for sudo, and automatic engine updates."
     }

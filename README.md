@@ -32,7 +32,7 @@
 
 ## Install (No Terminal or Homebrew Required)
 
-1. Download **`Moler-1.0.2-universal.dmg`** from [GitHub Releases](https://github.com/sinaghodsi93/moler/releases/latest).
+1. Download **`Moler-1.0.3-universal.dmg`** from [GitHub Releases](https://github.com/sinaghodsi93/moler/releases/latest).
 2. Open the DMG and drag **Moler.app** into **Applications**.
 3. Open **Moler** from Applications or Spotlight.
 
@@ -59,7 +59,7 @@ Because Moler is free open-source software without a paid Apple Developer ID not
 # 1. Build Universal Moler.app (arm64 + x86_64) with bundled Universal Mole engine
 ./Scripts/build-app.sh
 
-# 2. Package drag-to-install Universal DMG into ~/Downloads/Moler-1.0.2-universal.dmg
+# 2. Package drag-to-install Universal DMG into ~/Downloads/Moler-1.0.3-universal.dmg
 ./Scripts/package-dmg.sh
 
 # 3. Install Moler.app into /Applications and register with LaunchServices

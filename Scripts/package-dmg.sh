@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BUNDLE="$ROOT_DIR/build/Moler.app"
 DMG_STAGING="$ROOT_DIR/build/dmg-staging"
-DMG_OUTPUT="$HOME/Downloads/Moler-1.0.6-universal.dmg"
+DMG_OUTPUT="$HOME/Downloads/Moler-1.0.7-universal.dmg"
 VOLUME_NAME="Install Moler"
 
 if [[ ! -d "$APP_BUNDLE" ]]; then
@@ -19,14 +19,15 @@ rm -rf "$DMG_STAGING" "$DMG_OUTPUT" \
     "$HOME/Downloads/Moler-1.0.2-universal.dmg" \
     "$HOME/Downloads/Moler-1.0.3-universal.dmg" \
     "$HOME/Downloads/Moler-1.0.4-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.5-universal.dmg"
+    "$HOME/Downloads/Moler-1.0.5-universal.dmg" \
+    "$HOME/Downloads/Moler-1.0.6-universal.dmg"
 mkdir -p "$DMG_STAGING"
 
 cp -R "$APP_BUNDLE" "$DMG_STAGING/Moler.app"
 ln -s /Applications "$DMG_STAGING/Applications"
 
 cat > "$DMG_STAGING/First Time Opening Moler.txt" << 'EOF'
-Welcome to Moler (v1.0.6 Universal — Apple Silicon & Intel)
+Welcome to Moler (v1.0.7 Universal — Apple Silicon & Intel)
 ===========================================================
 
 HOW TO INSTALL

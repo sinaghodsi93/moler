@@ -41,11 +41,12 @@ struct SpaceLensView: View {
             Spacer(minLength: 24)
 
             DSMolerHeroArtwork(
-                pose: .peeking,
-                size: 204,
+                pose: .spaceLens,
+                size: 192,
+                aspectRatio: 1.66,
                 glowColor: DS.Colors.teal
             )
-            .padding(.bottom, DS.Space.md)
+            .padding(.bottom, DS.Space.sm)
 
             Text("Space Lens")
                 .font(DS.Font.heroTitle)

@@ -48,6 +48,9 @@ iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
 cp "$ROOT_DIR/Assets/MolerIcon3D.png" "$RESOURCES_DIR/MolerIcon3D.png"
 cp "$ROOT_DIR/Assets/MolerIcon3D-raw.jpg" "$RESOURCES_DIR/MolerSweep3D.jpg"
 cp "$ROOT_DIR/Assets/MolerPeek3D.jpg" "$RESOURCES_DIR/MolerPeek3D.jpg"
+cp "$ROOT_DIR/Assets/MolerCleanup3D.jpg" "$RESOURCES_DIR/MolerCleanup3D.jpg"
+cp "$ROOT_DIR/Assets/MolerSpaceLens3D.jpg" "$RESOURCES_DIR/MolerSpaceLens3D.jpg"
+cp "$ROOT_DIR/Assets/MolerRAM3D.jpg" "$RESOURCES_DIR/MolerRAM3D.jpg"
 rm -rf "$ICONSET_DIR"
 
 echo "==> Bundling self-contained Universal Mole engine..."
@@ -75,9 +78,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.6</string>
+    <string>1.0.7</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>

@@ -48,13 +48,13 @@ struct SystemJunkView: View {
         return VStack(spacing: 0) {
             Spacer(minLength: 24)
 
-            DSGlassHeroEmblem(
-                icon: "sparkles",
-                accentTop: DS.Colors.brandSecondary,
-                accentBottom: Color(red: 0.08, green: 0.42, blue: 0.84),
-                size: 176
+            DSMolerHeroArtwork(
+                pose: .cleanup,
+                size: 192,
+                aspectRatio: 1.66,
+                glowColor: DS.Colors.brandSecondary
             )
-            .padding(.bottom, DS.Space.md)
+            .padding(.bottom, DS.Space.sm)
 
             Text("Cleanup")
                 .font(DS.Font.heroTitle)

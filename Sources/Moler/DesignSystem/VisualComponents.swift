@@ -134,71 +134,83 @@ struct DSCircularActionOrb: View {
 
 enum MolerMascotPose {
     case appIcon   // Masked macOS squircle icon
-    case sweeping  // 3D Moler with glowing brush emerging from Mac drive
-    case peeking   // 3D Moler with goggles peeking through glass portal
+    case sweeping  // 3D Moler with glowing brush emerging from Mac drive (Smart Care)
+    case cleanup   // 3D Moler sweeping glowing cache cubes off MacBook (Cleanup)
+    case spaceLens // 3D Moler with goggles down inspecting 3D storage blocks (Space Lens)
+    case memory    // 3D Moler relaxing by Apple Silicon chip & memory ring (Performance / RAM)
+    case peeking   // 3D Moler peeking through glass portal (compact radar pulse)
 
     fileprivate var resourceName: (String, String) {
         switch self {
         case .appIcon: return ("MolerIcon3D", "png")
         case .sweeping: return ("MolerSweep3D", "jpg")
+        case .cleanup: return ("MolerCleanup3D", "jpg")
+        case .spaceLens: return ("MolerSpaceLens3D", "jpg")
+        case .memory: return ("MolerRAM3D", "jpg")
         case .peeking: return ("MolerPeek3D", "jpg")
         }
     }
 }
 
-/// Rock-solid, seamlessly feathered 3D hero artwork presenter (zero hard box clipping!).
+/// Rock-solid, seamlessly feathered 3D hero artwork presenter (supports square & widescreen 16:10 scenes).
 struct DSMolerHeroArtwork: View {
     let pose: MolerMascotPose
     var size: CGFloat = 210
+    var aspectRatio: CGFloat = 1.0
     var glowColor: Color = DS.Colors.brandPrimary
 
     var body: some View {
         let (name, ext) = pose.resourceName
+        let frameW = size * aspectRatio
+        let frameH = size
+        let maxPx = max(frameW, frameH) * 2.0
+        let corner = min(frameW, frameH) * (aspectRatio > 1.15 ? 0.16 : 0.25)
+
         ZStack {
             // Soft feathered aurora halo that reaches 0% opacity well inside its container
-            Circle()
+            Ellipse()
                 .fill(
                     RadialGradient(
                         colors: [glowColor.opacity(0.36), glowColor.opacity(0.10), .clear],
                         center: .center,
-                        startRadius: size * 0.18,
-                        endRadius: size * 0.68
+                        startRadius: size * 0.16,
+                        endRadius: max(frameW, frameH) * 0.66
                     )
                 )
-                .frame(width: size * 1.4, height: size * 1.4)
+                .frame(width: frameW * 1.32, height: frameH * 1.38)
                 .allowsHitTesting(false)
 
-            if let img = DSAssetCache.shared.bundledImage(named: name, ext: ext, maxPixelDimension: size * 2.0) {
+            if let img = DSAssetCache.shared.bundledImage(named: name, ext: ext, maxPixelDimension: maxPx) {
                 if pose == .appIcon {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: size, height: size)
+                        .frame(width: frameW, height: frameH)
                         .shadow(color: Color.black.opacity(0.42), radius: 18, y: 10)
                 } else {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fill)
-                        .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+                        .frame(width: frameW, height: frameH)
+                        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
+                            RoundedRectangle(cornerRadius: corner, style: .continuous)
                                 .strokeBorder(
                                     LinearGradient(
                                         colors: [Color.white.opacity(0.46), glowColor.opacity(0.38), Color.white.opacity(0.10)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ),
-                                    lineWidth: 1.5
+                                    lineWidth: 1.4
                                 )
                         )
                         .shadow(color: Color.black.opacity(0.45), radius: 22, y: 12)
                 }
             }
         }
-        .frame(width: size * 1.12, height: size * 1.12)
+        .frame(width: frameW * 1.08, height: frameH * 1.10)
     }
 }
 

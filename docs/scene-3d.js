@@ -1,4 +1,6 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { RoomEnvironment } from "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/environments/RoomEnvironment.js";
+import { createMolerSculpt } from "./moler-model.js";
 
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -12,7 +14,7 @@ function supportsWebGL() {
 }
 
 /* ============================================================================
- * STAGE 1: Interactive 3D Moler Sculpture + Live Cache Sweep Field (Hero)
+ * STAGE 1: Studio PBR 3D Moler Sculpture (Turnaround Rebuild) + Interactive Sweep
  * ============================================================================ */
 function initHeroScene() {
   const container = document.getElementById("hero-stage");
@@ -28,238 +30,51 @@ function initHeroScene() {
     canvas.hidden = true;
     if (fallback) fallback.hidden = false;
     if (triggerBtn) triggerBtn.hidden = true;
-    if (statusText) statusText.textContent = "Moler 3D hardware studio preview";
+    if (statusText) statusText.textContent = "Moler 3D studio render";
     return;
   }
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.12;
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  camera.position.set(0, 1.35, 6.4);
-  camera.lookAt(0, 0.1, 0);
 
-  // Studio Three-Point + Bioluminescent Rim Lighting
-  scene.add(new THREE.AmbientLight(0x9ec5e8, 0.65));
+  // Real Studio Softbox Reflections via PMREM RoomEnvironment (makes aluminum, glass & goggles gleam!)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.68;
 
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-  keyLight.position.set(4.5, 6.2, 5.2);
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+  camera.position.set(0, 0.85, 6.4);
+  camera.lookAt(0, 0.08, 0);
+
+  // Calibrated Studio Key / Rim / Cool Fill Lighting
+  scene.add(new THREE.HemisphereLight(0xdaf0ff, 0x162238, 0.65));
+
+  const keyLight = new THREE.DirectionalLight(0xfffaf2, 2.2);
+  keyLight.position.set(4.0, 5.5, 5.2);
   scene.add(keyLight);
 
-  const mintRim = new THREE.PointLight(0x22e5c7, 7.5, 16);
-  mintRim.position.set(2.8, 2.4, 2.5);
-  scene.add(mintRim);
+  const rimMint = new THREE.SpotLight(0x3af7dc, 12, 16, Math.PI * 0.38, 0.65);
+  rimMint.position.set(3.2, 3.2, -2.2);
+  scene.add(rimMint);
 
-  const cyanFill = new THREE.PointLight(0x29b8fa, 5.2, 16);
-  cyanFill.position.set(-3.4, -0.8, 3.0);
-  scene.add(cyanFill);
+  const fillCyan = new THREE.PointLight(0x30b8ff, 4.5, 14);
+  fillCyan.position.set(-3.8, 0.5, 2.8);
+  scene.add(fillCyan);
 
-  const coralAccent = new THREE.PointLight(0xfa6b70, 2.2, 10);
-  coralAccent.position.set(-1.6, 2.8, -2.6);
-  scene.add(coralAccent);
-
-  // Root Assembly (smoothly tracks pointer)
+  // Root Assembly (supports smooth 360-degree user drag turntable + subtle pointer tracking)
   const rig = new THREE.Group();
-  rig.position.y = 0.18;
+  rig.position.y = 0.06;
   scene.add(rig);
 
-  // 1. Anodized Aluminum Mac Drive Portal Base
-  const metalMat = new THREE.MeshPhysicalMaterial({
-    color: 0x8ea3b8,
-    metalness: 0.88,
-    roughness: 0.24,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.2
-  });
-
-  const darkCoreMat = new THREE.MeshStandardMaterial({
-    color: 0x0b1220,
-    metalness: 0.7,
-    roughness: 0.42
-  });
-
-  const baseRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.16, 28, 84), metalMat);
-  baseRing.rotation.x = Math.PI / 2;
-  baseRing.position.y = -0.62;
-  rig.add(baseRing);
-
-  const baseCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.26, 0.34, 64, 1, true), metalMat);
-  baseCyl.position.y = -0.78;
-  rig.add(baseCyl);
-
-  const innerWell = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.3, 48), darkCoreMat);
-  innerWell.position.y = -0.76;
-  rig.add(innerWell);
-
-  // 2. Sculpted Tilted Frosted-Glass Orbital Storage Ring
-  const glassRingMat = new THREE.MeshPhysicalMaterial({
-    color: 0x9ef5ea,
-    metalness: 0.12,
-    roughness: 0.14,
-    transmission: 0.72,
-    transparent: true,
-    opacity: 0.78,
-    ior: 1.45,
-    thickness: 0.5,
-    clearcoat: 1.0
-  });
-
-  const orbitalGroup = new THREE.Group();
-  orbitalGroup.rotation.z = 0.36;
-  orbitalGroup.rotation.x = 0.24;
-  rig.add(orbitalGroup);
-
-  const orbitalTorus = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.11, 32, 110), glassRingMat);
-  orbitalTorus.rotation.x = Math.PI / 2;
-  orbitalGroup.add(orbitalTorus);
-
-  // Glowing Mint Edge Filament inside orbital ring
-  const glowFilamentMat = new THREE.MeshBasicMaterial({
-    color: 0x22e5c7,
-    transparent: true,
-    opacity: 0.65
-  });
-  const glowFilament = new THREE.Mesh(new THREE.TorusGeometry(1.88, 0.02, 16, 110), glowFilamentMat);
-  glowFilament.rotation.x = Math.PI / 2;
-  orbitalGroup.add(glowFilament);
-
-  // 3. Procedural 3D Moler Character emerging from the drive ring
-  const moleGroup = new THREE.Group();
-  moleGroup.position.y = -0.05;
-  rig.add(moleGroup);
-
-  const furMat = new THREE.MeshPhysicalMaterial({
-    color: 0x3b2c27,
-    roughness: 0.78,
-    metalness: 0.04,
-    sheen: 0.85,
-    sheenRoughness: 0.6,
-    sheenColor: new THREE.Color(0x6c544b)
-  });
-
-  const snoutMat = new THREE.MeshStandardMaterial({
-    color: 0x70584f,
-    roughness: 0.72
-  });
-
-  const noseMat = new THREE.MeshPhysicalMaterial({
-    color: 0xfa7c85,
-    roughness: 0.28,
-    clearcoat: 0.9
-  });
-
-  const goggleFrameMat = new THREE.MeshPhysicalMaterial({
-    color: 0xd6eef5,
-    metalness: 0.72,
-    roughness: 0.18,
-    clearcoat: 0.9
-  });
-
-  const goggleLensMat = new THREE.MeshPhysicalMaterial({
-    color: 0x22e5c7,
-    emissive: 0x0f7d72,
-    emissiveIntensity: 0.65,
-    metalness: 0.15,
-    roughness: 0.08,
-    transparent: true,
-    opacity: 0.86,
-    clearcoat: 1.0
-  });
-
-  // Torso + Head
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.68, 0.56, 20, 32), furMat);
-  torso.position.y = -0.22;
-  moleGroup.add(torso);
-
-  const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.38, 0);
-  moleGroup.add(headPivot);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.66, 36, 36), furMat);
-  head.scale.set(1.04, 0.96, 1.0);
-  headPivot.add(head);
-
-  // Cute round ears
-  const earGeo = new THREE.SphereGeometry(0.21, 24, 24);
-  const leftEar = new THREE.Mesh(earGeo, furMat);
-  leftEar.position.set(-0.48, 0.44, -0.06);
-  const rightEar = new THREE.Mesh(earGeo, furMat);
-  rightEar.position.set(0.48, 0.44, -0.06);
-  headPivot.add(leftEar, rightEar);
-
-  // Snout + Rosy Pink Nose
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 24), snoutMat);
-  snout.scale.set(1.15, 0.82, 0.9);
-  snout.position.set(0, -0.08, 0.54);
-  headPivot.add(snout);
-
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 20), noseMat);
-  nose.scale.set(1.18, 0.88, 0.9);
-  nose.position.set(0, -0.03, 0.75);
-  headPivot.add(nose);
-
-  // Signature Translucent Cyan Goggles (sitting slightly tilted on Moler's brow/eyes)
-  const goggleGroup = new THREE.Group();
-  goggleGroup.position.set(0, 0.16, 0.52);
-  goggleGroup.rotation.x = -0.14;
-  headPivot.add(goggleGroup);
-
-  const lensRingGeo = new THREE.TorusGeometry(0.21, 0.042, 18, 40);
-  const lensDiscGeo = new THREE.CircleGeometry(0.19, 32);
-
-  const leftRim = new THREE.Mesh(lensRingGeo, goggleFrameMat);
-  leftRim.position.set(-0.23, 0, 0);
-  const leftLens = new THREE.Mesh(lensDiscGeo, goggleLensMat);
-  leftLens.position.set(-0.23, 0, 0.01);
-
-  const rightRim = new THREE.Mesh(lensRingGeo, goggleFrameMat);
-  rightRim.position.set(0.23, 0, 0);
-  const rightLens = new THREE.Mesh(lensDiscGeo, goggleLensMat);
-  rightLens.position.set(0.23, 0, 0.01);
-
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.055), goggleFrameMat);
-  goggleGroup.add(leftRim, leftLens, rightRim, rightLens, bridge);
-
-  // Glossy Dark Pupils behind goggles
-  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x050911, roughness: 0.1, metalness: 0.2 });
-  const pupilGeo = new THREE.SphereGeometry(0.068, 16, 16);
-  const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
-  leftPupil.position.set(-0.22, 0.0, 0.03);
-  const rightPupil = new THREE.Mesh(pupilGeo, pupilMat);
-  rightPupil.position.set(0.22, 0.0, 0.03);
-  goggleGroup.add(leftPupil, rightPupil);
-
-  // Tiny Paws resting on anodized rim
-  const pawGeo = new THREE.SphereGeometry(0.17, 20, 20);
-  const leftPaw = new THREE.Mesh(pawGeo, noseMat);
-  leftPaw.scale.set(1.1, 0.72, 1.25);
-  leftPaw.position.set(-0.52, -0.52, 0.86);
-  const rightPaw = new THREE.Mesh(pawGeo, noseMat);
-  rightPaw.scale.set(1.1, 0.72, 1.25);
-  rightPaw.position.set(0.52, -0.52, 0.86);
-  moleGroup.add(leftPaw, rightPaw);
-
-  // Bioluminescent Mint Sweeper Wand orbiting smoothly along the ring
-  const wandGroup = new THREE.Group();
-  rig.add(wandGroup);
-  const wandHandle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.035, 0.045, 1.05, 16),
-    goggleFrameMat
-  );
-  wandHandle.position.set(1.38, 0.15, 0.55);
-  wandHandle.rotation.z = -0.52;
-  wandGroup.add(wandHandle);
-
-  const brushHead = new THREE.Mesh(
-    new THREE.ConeGeometry(0.24, 0.38, 24),
-    new THREE.MeshBasicMaterial({ color: 0x3ef7dc, transparent: true, opacity: 0.9 })
-  );
-  brushHead.position.set(1.68, 0.62, 0.55);
-  brushHead.rotation.z = -0.52;
-  wandGroup.add(brushHead);
+  // Build our Turnaround-Reconstructed Moler Sculpt
+  const moler = createMolerSculpt();
+  rig.add(moler);
+  const rt = moler.userData.sculptRuntime;
 
   // Expanding Scanner Shockwave Ring (visible during interactive sweep)
   const waveMat = new THREE.MeshBasicMaterial({
@@ -268,29 +83,29 @@ function initHeroScene() {
     opacity: 0.0,
     side: THREE.DoubleSide
   });
-  const sweepWave = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.15, 72), waveMat);
+  const sweepWave = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.32, 72), waveMat);
   sweepWave.rotation.x = Math.PI / 2;
-  sweepWave.position.y = -0.45;
+  sweepWave.position.y = -0.58;
   rig.add(sweepWave);
 
-  // 4. 420 Orbiting Crystalline "Cache Clutter" Particles (InstancedMesh = 1 single draw call!)
-  const COUNT = 420;
-  const shardGeo = new THREE.OctahedronGeometry(0.065, 0);
-  const shardMat = new THREE.MeshStandardMaterial({
-    roughness: 0.25,
-    metalness: 0.35,
-    emissive: 0x102832,
-    emissiveIntensity: 0.4
+  // 340 Floating Translucent Cache Clutter Cubes (matching the glowing amber & sky-blue cubes in MolerCleanup3D!)
+  const COUNT = 340;
+  const cubeGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+  const cubeMat = new THREE.MeshPhysicalMaterial({
+    roughness: 0.18,
+    metalness: 0.15,
+    clearcoat: 0.9,
+    transparent: true,
+    opacity: 0.88
   });
-  const shards = new THREE.InstancedMesh(shardGeo, shardMat, COUNT);
-  rig.add(shards);
+  const cubes = new THREE.InstancedMesh(cubeGeo, cubeMat, COUNT);
+  rig.add(cubes);
 
   const clutterPalette = [
-    new THREE.Color(0xfa6b70), // coral clutter
-    new THREE.Color(0xffb33d), // amber logs
-    new THREE.Color(0x29b8fa), // cyan caches
-    new THREE.Color(0x8f94ff), // indigo builds
-    new THREE.Color(0x22e5c7)  // mint sparkle
+    new THREE.Color(0xffb443), // glowing amber cache cube
+    new THREE.Color(0x47bfff), // sky-blue cache cube
+    new THREE.Color(0xfa737a), // coral leftover
+    new THREE.Color(0x36f0d5)  // mint sparkle
   ];
 
   const particleData = [];
@@ -298,29 +113,28 @@ function initHeroScene() {
 
   for (let i = 0; i < COUNT; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const radius = 1.65 + Math.random() * 1.95;
-    const yOffset = (Math.random() - 0.5) * 1.6;
-    const speed = 0.16 + Math.random() * 0.34;
-    const scale = 0.42 + Math.random() * 1.05;
+    const radius = 1.85 + Math.random() * 1.65;
+    const yOffset = -0.55 + Math.random() * 1.95;
+    const speed = 0.14 + Math.random() * 0.28;
+    const scale = 0.35 + Math.random() * 0.95;
 
     particleData.push({
       angle,
       baseRadius: radius,
-      radius,
       yOffset,
       speed,
       scale,
-      spin: (Math.random() - 0.5) * 2.2,
+      spin: (Math.random() - 0.5) * 1.9,
       sweptDelay: Math.random() * 0.45
     });
 
-    shards.setColorAt(i, clutterPalette[i % clutterPalette.length]);
+    cubes.setColorAt(i, clutterPalette[i % clutterPalette.length]);
   }
-  if (shards.instanceColor) shards.instanceColor.needsUpdate = true;
+  if (cubes.instanceColor) cubes.instanceColor.needsUpdate = true;
 
-  // Sweep State Machine
+  // Interactive Sweep State
   let isCleaned = false;
-  let sweepProgress = 0; // 0 = cluttered, 1 = clean
+  let sweepProgress = 0;
   let sweepTarget = 0;
   let waveAnim = 0;
 
@@ -346,13 +160,36 @@ function initHeroScene() {
     });
   }
 
-  // Smooth Pointer Tracking
+  // Smooth 360-degree Drag-to-Inspect Turntable + Hover Head Tracking
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragYaw = 0;
+  let targetDragYaw = 0;
   const pointer = { x: 0, y: 0, targetX: 0, targetY: 0 };
-  container.addEventListener("pointermove", (e) => {
+
+  canvas.addEventListener("pointerdown", (e) => {
+    isDragging = true;
+    dragStartX = e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
     const rect = container.getBoundingClientRect();
     pointer.targetX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.targetY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+
+    if (isDragging) {
+      const dx = e.clientX - dragStartX;
+      dragStartX = e.clientX;
+      targetDragYaw += dx * 0.011;
+    }
   });
+
+  function endDrag() {
+    isDragging = false;
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
   container.addEventListener("pointerleave", () => {
     pointer.targetX = 0;
     pointer.targetY = 0;
@@ -369,10 +206,10 @@ function initHeroScene() {
   resize();
   new ResizeObserver(resize).observe(container);
 
-  // Zero-waste lifecycle: pause loop whenever scrolled offscreen or tab hidden
   let visible = true;
   let rafId = 0;
   const clock = new THREE.Clock();
+  let nextBlinkAt = 3.2;
 
   const io = new IntersectionObserver(
     (entries) => {
@@ -405,28 +242,39 @@ function initHeroScene() {
 
     pointer.x += (pointer.targetX - pointer.x) * 0.08;
     pointer.y += (pointer.targetY - pointer.y) * 0.08;
+    dragYaw += (targetDragYaw - dragYaw) * 0.12;
+    sweepProgress += (sweepTarget - sweepProgress) * Math.min(1, dt * 2.5);
 
-    // Smooth sweep state interpolation
-    sweepProgress += (sweepTarget - sweepProgress) * Math.min(1, dt * 2.4);
+    // Combine user 360° turntable rotation with gentle alive breathing & cursor tilt
+    rig.rotation.y = dragYaw + pointer.x * 0.24 + Math.sin(t * 0.5) * 0.06;
+    rig.rotation.x = -pointer.y * 0.11;
 
-    // Subtle organic floating + pointer-driven tilt
-    rig.rotation.y = pointer.x * 0.34 + Math.sin(t * 0.45) * 0.08;
-    rig.rotation.x = -pointer.y * 0.16;
+    // Head tracks cursor smoothly; brush gently swishes faster during sweep!
+    rt.headPivot.rotation.y = pointer.x * 0.28;
+    rt.headPivot.rotation.x = -pointer.y * 0.15;
+    rt.characterGroup.position.y = -0.34 + Math.sin(t * 1.7) * 0.025;
 
-    // Head tracks cursor like a curious little mole
-    headPivot.rotation.y = pointer.x * 0.42;
-    headPivot.rotation.x = -pointer.y * 0.24;
-    moleGroup.position.y = -0.05 + Math.sin(t * 1.6) * 0.04;
+    const sweepSpeed = 1 + Math.abs(sweepTarget - sweepProgress) * 5.5;
+    rt.orbitalPivot.rotation.y += dt * 0.28 * sweepSpeed;
+    rt.ringSparkles.rotation.y -= dt * 0.45 * sweepSpeed;
+    rt.brushPivot.rotation.z = -0.74 + Math.sin(t * 2.4 * sweepSpeed) * (0.06 + Math.abs(sweepTarget - sweepProgress) * 0.26);
 
-    // Spin orbital storage ring & wand faster while sweeping
-    const spinBoost = 1 + Math.abs(sweepTarget - sweepProgress) * 5.0;
-    orbitalGroup.rotation.y += dt * 0.35 * spinBoost;
-    wandGroup.rotation.y = Math.sin(t * 1.1) * 0.55 + sweepProgress * Math.PI * 2;
+    // Natural subtle eye blink every ~4.5s
+    let blinkScale = 1.0;
+    if (t > nextBlinkAt && t < nextBlinkAt + 0.16) {
+      const p = (t - nextBlinkAt) / 0.16;
+      blinkScale = Math.max(0.1, Math.abs(Math.cos(p * Math.PI)));
+    } else if (t >= nextBlinkAt + 0.16) {
+      nextBlinkAt = t + 3.4 + Math.random() * 2.8;
+    }
+    for (const eye of rt.eyes) {
+      eye.scale.y = blinkScale;
+    }
 
     // Scanner shockwave animation
     if (waveAnim > 0) {
-      waveAnim += dt * 1.35;
-      const s = 1 + waveAnim * 3.8;
+      waveAnim += dt * 1.3;
+      const s = 1 + waveAnim * 3.4;
       sweepWave.scale.set(s, s, 1);
       waveMat.opacity = Math.max(0, 0.78 * (1 - waveAnim));
       if (waveAnim >= 1) {
@@ -435,25 +283,23 @@ function initHeroScene() {
       }
     }
 
-    // Update all 420 cache shards in a single instanced batch
+    // Animate orbiting cache cubes cleanly into the vortex when swept
     for (let i = 0; i < COUNT; i++) {
       const p = particleData[i];
-      p.angle += dt * p.speed * (1 + sweepProgress * 2.6);
+      p.angle += dt * p.speed * (1 + sweepProgress * 2.8);
 
       const localSweep = Math.max(0, Math.min(1, (sweepProgress - p.sweptDelay * 0.5) / 0.65));
-      const radius = p.baseRadius * (1 - localSweep * 0.58) + localSweep * 0.35;
-      const y = p.yOffset * (1 - localSweep * 0.85) + Math.sin(t * 1.2 + i) * 0.07;
-
-      // Shrink clutter shards into quiet tiny emerald stardust once swept
-      const curScale = p.scale * (1 - localSweep * 0.88);
+      const radius = p.baseRadius * (1 - localSweep * 0.55) + localSweep * 0.28;
+      const y = p.yOffset * (1 - localSweep * 0.85) + Math.sin(t * 1.3 + i) * 0.06;
+      const curScale = p.scale * (1 - localSweep * 0.9);
 
       dummy.position.set(Math.cos(p.angle) * radius, y, Math.sin(p.angle) * radius);
-      dummy.rotation.set(t * p.spin, p.angle, t * 0.6);
-      dummy.scale.setScalar(Math.max(0.06, curScale));
+      dummy.rotation.set(t * p.spin, p.angle, t * 0.7);
+      dummy.scale.setScalar(Math.max(0.04, curScale));
       dummy.updateMatrix();
-      shards.setMatrixAt(i, dummy.matrix);
+      cubes.setMatrixAt(i, dummy.matrix);
     }
-    shards.instanceMatrix.needsUpdate = true;
+    cubes.instanceMatrix.needsUpdate = true;
 
     renderer.render(scene, camera);
   }
@@ -480,12 +326,16 @@ function initSpaceLensScene() {
   renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.55;
+
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 60);
   camera.position.set(4.8, 4.9, 5.4);
   camera.lookAt(0, 0.15, 0);
 
-  scene.add(new THREE.AmbientLight(0xaad2f0, 0.72));
-  const dir = new THREE.DirectionalLight(0xffffff, 1.9);
+  scene.add(new THREE.AmbientLight(0xaad2f0, 0.65));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.8);
   dir.position.set(5, 8, 4);
   scene.add(dir);
 
@@ -496,22 +346,29 @@ function initSpaceLensScene() {
   const board = new THREE.Group();
   scene.add(board);
 
-  // Dark anodized platter beneath treemap tiles
+  // Brushed circular metallic platter matching MolerSpaceLens3D artwork!
   const platter = new THREE.Mesh(
-    new THREE.BoxGeometry(4.5, 0.16, 3.3),
-    new THREE.MeshPhysicalMaterial({ color: 0x0d1626, metalness: 0.78, roughness: 0.3, clearcoat: 0.4 })
+    new THREE.CylinderGeometry(2.65, 2.75, 0.22, 72),
+    new THREE.MeshPhysicalMaterial({ color: 0x3b4858, metalness: 0.85, roughness: 0.26, clearcoat: 0.5 })
   );
-  platter.position.y = -0.1;
+  platter.position.y = -0.14;
   board.add(platter);
 
-  // Proportional 3D Space Lens folder slabs
+  const platterLip = new THREE.Mesh(
+    new THREE.TorusGeometry(2.68, 0.06, 16, 72),
+    new THREE.MeshPhysicalMaterial({ color: 0x9ab0c4, metalness: 0.9, roughness: 0.22 })
+  );
+  platterLip.rotation.x = Math.PI / 2;
+  platterLip.position.y = -0.04;
+  board.add(platterLip);
+
   const FOLDERS = [
-    { name: "Applications", path: "/Applications", size: "38.4 GB", x: -1.12, z: -0.58, w: 1.95, d: 1.75, h: 1.18, color: 0x22e5c7, hex: "#22e5c7" },
-    { name: "Developer", path: "~/Library/Developer", size: "24.1 GB", x: 0.92, z: -0.78, w: 1.88, d: 1.35, h: 0.88, color: 0x29b8fa, hex: "#29b8fa" },
-    { name: "Downloads", path: "~/Downloads", size: "11.8 GB", x: -1.38, z: 0.92, w: 1.44, d: 1.0, h: 0.62, color: 0xfa6b70, hex: "#fa6b70" },
-    { name: "System Caches", path: "~/Library/Caches", size: "9.6 GB", x: 0.02, z: 0.92, w: 1.16, d: 1.0, h: 0.54, color: 0xffb33d, hex: "#ffb33d" },
-    { name: "Docker & Builds", path: "~/Projects/node_modules", size: "6.2 GB", x: 1.28, z: 0.35, w: 1.16, d: 0.72, h: 0.44, color: 0x8f94ff, hex: "#8f94ff" },
-    { name: "Mail & Archives", path: "~/Library/Mail", size: "4.4 GB", x: 1.28, z: 1.12, w: 1.16, d: 0.62, h: 0.34, color: 0x33d997, hex: "#33d997" }
+    { name: "Applications", path: "/Applications", size: "38.4 GB", x: -0.88, z: -0.52, w: 1.52, d: 1.38, h: 1.18, color: 0x22e5c7, hex: "#22e5c7" },
+    { name: "Developer", path: "~/Library/Developer", size: "24.1 GB", x: 0.78, z: -0.62, w: 1.46, d: 1.16, h: 0.92, color: 0x29b8fa, hex: "#29b8fa" },
+    { name: "Downloads", path: "~/Downloads", size: "11.8 GB", x: -0.96, z: 0.76, w: 1.24, d: 0.90, h: 0.64, color: 0xfa6b70, hex: "#fa6b70" },
+    { name: "System Caches", path: "~/Library/Caches", size: "9.6 GB", x: 0.24, z: 0.76, w: 0.92, d: 0.90, h: 0.56, color: 0xffb33d, hex: "#ffb33d" },
+    { name: "Docker & Builds", path: "~/Projects/node_modules", size: "6.2 GB", x: 1.16, z: 0.36, w: 0.72, d: 0.64, h: 0.44, color: 0x8f94ff, hex: "#8f94ff" },
+    { name: "Mail & Archives", path: "~/Library/Mail", size: "4.4 GB", x: 1.12, z: 1.02, w: 0.70, d: 0.52, h: 0.34, color: 0x33d997, hex: "#33d997" }
   ];
 
   const blocks = [];
@@ -519,16 +376,17 @@ function initSpaceLensScene() {
     const mat = new THREE.MeshPhysicalMaterial({
       color: item.color,
       emissive: item.color,
-      emissiveIntensity: 0.14,
-      metalness: 0.18,
-      roughness: 0.22,
-      clearcoat: 0.95,
+      emissiveIntensity: 0.16,
+      metalness: 0.1,
+      roughness: 0.16,
+      transmission: 0.45,
+      clearcoat: 1.0,
       transparent: true,
-      opacity: 0.9
+      opacity: 0.92
     });
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(item.w, item.h, item.d), mat);
     mesh.position.set(item.x, item.h * 0.5, item.z);
-    mesh.userData = { item, baseY: item.h * 0.5, targetLift: 0 };
+    mesh.userData = { item, baseY: item.h * 0.5 };
     board.add(mesh);
     blocks.push(mesh);
   }
@@ -596,13 +454,13 @@ function initSpaceLensScene() {
     rafId = requestAnimationFrame(animate);
 
     const t = clock.elapsedTime;
-    board.rotation.y = Math.sin(t * 0.25) * 0.14;
+    board.rotation.y = Math.sin(t * 0.25) * 0.16;
 
     for (const mesh of blocks) {
       const isSelected = mesh === activeMesh;
       const targetY = mesh.userData.baseY + (isSelected ? 0.34 : 0);
       mesh.position.y += (targetY - mesh.position.y) * 0.14;
-      const targetEmissive = isSelected ? 0.42 : 0.12;
+      const targetEmissive = isSelected ? 0.45 : 0.14;
       mesh.material.emissiveIntensity += (targetEmissive - mesh.material.emissiveIntensity) * 0.14;
     }
 

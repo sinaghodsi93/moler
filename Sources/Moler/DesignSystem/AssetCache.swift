@@ -31,7 +31,7 @@ final class DSAssetCache: @unchecked Sendable {
 
         let nsImage: NSImage
         if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) {
-            let ptSize = NSSize(width: maxPixelDimension / 2.0, height: maxPixelDimension / 2.0)
+            let ptSize = NSSize(width: CGFloat(cgImage.width) / 2.0, height: CGFloat(cgImage.height) / 2.0)
             nsImage = NSImage(cgImage: cgImage, size: ptSize)
         } else if let fallback = NSImage(contentsOf: url) {
             nsImage = fallback

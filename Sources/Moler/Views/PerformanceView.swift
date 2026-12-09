@@ -98,6 +98,13 @@ struct PerformanceView: View {
                                 }
                             }
                             Spacer()
+
+                            DSMolerHeroArtwork(
+                                pose: .memory,
+                                size: 106,
+                                aspectRatio: 1.62,
+                                glowColor: DS.Colors.brandPrimary
+                            )
                         }
                     }
                 }

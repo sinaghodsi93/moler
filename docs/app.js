@@ -3,36 +3,36 @@
     "smart-care": {
       src: "assets/01-smart-care.jpg",
       alt: "Moler Smart Care screen with 3D mascot and orbital Scan button",
-      caption: "Smart Care — One intelligent sweep across caches, maintenance, installers & dev clutter."
+      caption: "Smart Care runs caches, maintenance checks, and leftover scans together behind a live 3-stage progress bar."
     },
     cleanup: {
       src: "assets/02-cleanup.jpg",
-      alt: "Moler Cleanup screen with progressive Scan Options disclosure",
-      caption: "Cleanup — Dry-run preview with interactive Donut breakdown & one-click Whitelist protection."
+      alt: "Moler Cleanup screen with Scan Options disclosure",
+      caption: "Cleanup previews every cache and leftover in an interactive Donut breakdown with one-click Whitelist shields."
     },
     "space-lens": {
       src: "assets/04-space-lens.jpg",
-      alt: "Moler Space Lens screen with 3D peeking mascot and quick folder locations",
-      caption: "Space Lens — Interactive 2D visual storage treemap and Largest Files spotlight."
+      alt: "Moler Space Lens screen with 3D peeking mascot",
+      caption: "Space Lens maps your startup disk or any folder in a proportional 2D treemap with a Largest Files spotlight."
     },
     "system-health": {
       src: "assets/05-system-health.jpg",
-      alt: "Moler System Health live cockpit with CPU cores, Memory Composition, and Free Up RAM",
-      caption: "System Health — Live CPU cores, Memory Composition donut, Disk I/O & one-click Free Up RAM."
+      alt: "Moler System Health cockpit with CPU cores, Memory Composition, and Free Up RAM",
+      caption: "System Health streams per-core CPU bars, Memory Composition, Disk I/O, Network, Battery, and one-click Free Up RAM."
     },
     performance: {
       src: "assets/03-performance.jpg",
       alt: "Moler Performance and Maintenance screen with 19 toggles and Free Up RAM",
-      caption: "Performance & Maintenance — 19 safe macOS maintenance routines plus instant Free Up RAM."
+      caption: "Performance gives you 19 safe macOS maintenance routines with dry-run previews and persistent skip switches."
     },
     settings: {
       src: "assets/06-settings.jpg",
       alt: "Moler Settings screen controlling Launch at Login, Menu Bar monitor, Touch ID, and Mole engine",
-      caption: "Settings — Launch at Login, custom Moler Menu Bar monitor, Touch ID for sudo & engine updates."
+      caption: "Settings controls Launch at Login, the custom Moler Menu Bar monitor, Touch ID for sudo, and automatic engine updates."
     }
   };
 
-  const tabs = Array.from(document.querySelectorAll(".tab-pill"));
+  const tabs = Array.from(document.querySelectorAll(".rail-item"));
   const img = document.getElementById("screen-image");
   const caption = document.getElementById("screen-caption");
 
@@ -64,7 +64,6 @@
     btn.addEventListener("click", () => selectScreen(btn.dataset.screen));
   });
 
-  // Gracefully sync latest GitHub release DMG & star count without blocking initial paint
   async function syncGitHubMetadata() {
     try {
       const [relRes, repoRes] = await Promise.all([
@@ -92,7 +91,7 @@
             const mb = (dmg.size / (1024 * 1024)).toFixed(1);
             const meta = document.getElementById("download-meta");
             if (meta) {
-              meta.textContent = `Universal DMG (${mb} MB) · Apple Silicon & Intel · macOS 14 Sonoma & later · Free GPL-3.0`;
+              meta.textContent = `Universal macOS DMG (${mb} MB) for Apple Silicon and Intel Macs running macOS 14 Sonoma through macOS 27. Free under GPL-3.0.`;
             }
           }
         }
@@ -107,7 +106,7 @@
         }
       }
     } catch {
-      // Graceful degradation: static v1.0.6 DMG link already works offline/rate-limited
+      // Static v1.0.6 DMG URL remains ready offline or when API-rate-limited
     }
   }
 

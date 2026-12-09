@@ -3,271 +3,367 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Moler — Clean, Visual, Open-Source Mac Cleaner</title>
-  <meta name="description" content="A clean, modern, visual-first native macOS GUI for Mole — built as a free, open-source CleanMyMac alternative for Apple Silicon and Intel Macs. Zero Terminal or Homebrew required." />
-  <meta name="theme-color" content="#080d17" />
+  <title>Moler — Native Open-Source Mac Cleaner</title>
+  <meta name="description" content="A quiet, visual native SwiftUI cleaner for macOS powered by Mole. Smart Care, interactive Space Lens, Free Up RAM, complete App Uninstaller, and Universal App Slimmer for Apple Silicon and Intel." />
+  <meta name="theme-color" content="#060a12" />
 
-  <!-- Open Graph / Social Share -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Moler — Clean, Visual, Open-Source Mac Cleaner" />
-  <meta property="og:description" content="Native SwiftUI macOS cleaner with Smart Care, Space Lens, Free Up RAM, App Uninstaller & Universal Slimmer. 0.0% idle CPU. Apple Silicon & Intel." />
+  <meta property="og:title" content="Moler — Native Open-Source Mac Cleaner" />
+  <meta property="og:description" content="Clean caches, map storage visually, free inactive RAM, and remove app leftovers at 0.0% idle CPU. Free open-source Universal macOS app." />
   <meta property="og:url" content="https://sinaghodsi93.github.io/moler/" />
   <meta property="og:image" content="https://sinaghodsi93.github.io/moler/assets/01-smart-care.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
 
   <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="aurora-bg" aria-hidden="true">
-    <div class="aurora-plume aurora-plume--mint"></div>
-    <div class="aurora-plume aurora-plume--cyan"></div>
-    <div class="aurora-plume aurora-plume--coral"></div>
-  </div>
-
-  <header class="site-header">
-    <div class="container header-inner">
-      <a href="#top" class="brand">
-        <img src="assets/moler-icon.png" alt="Moler 3D app icon" class="brand-icon" width="34" height="34" />
-        <span class="brand-name">Moler</span>
-        <span class="version-pill" id="nav-version">v1.0.6</span>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a href="#top" class="wordmark">
+        <img src="assets/moler-icon.png" alt="Moler app icon" width="32" height="32" />
+        <span>Moler</span>
+        <span class="ver-tag" id="nav-version">v1.0.6</span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#preview">Preview</a>
-        <a href="#features">Features</a>
+      <nav class="topnav" aria-label="Main navigation">
+        <a href="#walkthrough">Interface</a>
+        <a href="#space-lens">Space Lens</a>
+        <a href="#performance">Speed &amp; RAM</a>
         <a href="#install">Install</a>
-        <a href="https://github.com/sinaghodsi93/moler" class="nav-github" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/sinaghodsi93/moler" class="github-link" target="_blank" rel="noopener noreferrer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1-.02-1.96-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11.03 11.03 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.07.78 2.15 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
           </svg>
           <span>GitHub</span>
-          <span class="star-count" id="star-count" hidden></span>
+          <span class="star-pill" id="star-count" hidden></span>
         </a>
       </nav>
     </div>
   </header>
 
   <main id="top">
-    <!-- Hero -->
+    <!-- SPLIT EDITORIAL HERO + REAL-TIME THREE.JS 3D MOLER STAGE -->
     <section class="hero">
-      <div class="container hero-inner">
-        <div class="hero-mascot-wrap">
-          <div class="hero-halo" aria-hidden="true"></div>
-          <img src="assets/moler-icon.png" alt="Moler 3D Mascot" class="hero-icon" width="112" height="112" />
-        </div>
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <h1 class="hero-title">A quiet Mac cleaner that earns its place in your Applications folder.</h1>
+          <p class="hero-lead">
+            Moler wraps the open-source Mole cleaning engine in a fast, native SwiftUI app. Preview junk before removing it, map giant folders visually, free inactive RAM, and uninstall apps without leftovers — with zero Terminal commands and zero background bloat.
+          </p>
 
-        <p class="eyebrow">Open-Source macOS Cleaner · Powered by Mole</p>
+          <div class="hero-cta-row">
+            <a
+              id="download-cta"
+              href="https://github.com/sinaghodsi93/moler/releases/download/v1.0.6/Moler-1.0.6-universal.dmg"
+              class="action-primary"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span id="download-label">Download Moler v1.0.6</span>
+            </a>
 
-        <h1 class="hero-title">
-          Keep your Mac fast, clean, and light — <span class="text-gradient">completely free.</span>
-        </h1>
-
-        <p class="hero-subtitle">
-          A native SwiftUI CleanMyMac alternative with Smart Care, Visual Space Lens, Free Up RAM, complete App Uninstaller, and Universal App Slimmer. Works out of the box with zero Terminal or Homebrew setup.
-        </p>
-
-        <div class="hero-actions">
-          <a
-            id="download-cta"
-            href="https://github.com/sinaghodsi93/moler/releases/download/v1.0.6/Moler-1.0.6-universal.dmg"
-            class="btn btn-primary"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-              <polyline points="7 10 12 15 17 10"/>
-              <line x1="12" y1="15" x2="12" y2="3"/>
-            </svg>
-            <span id="download-label">Download Moler v1.0.6</span>
-          </a>
-
-          <a
-            href="https://github.com/sinaghodsi93/moler"
-            class="btn btn-secondary"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            View Source on GitHub
-          </a>
-        </div>
-
-        <p class="hero-meta" id="download-meta">
-          Universal DMG · Apple Silicon &amp; Intel · macOS 14 Sonoma &amp; later · Free GPL-3.0
-        </p>
-
-        <ul class="trust-strip" aria-label="Key specifications">
-          <li><strong>0.0%</strong> Idle CPU</li>
-          <li><strong>Zero</strong> Homebrew Needed</li>
-          <li><strong>arm64 + x86_64</strong> Universal</li>
-          <li><strong>100%</strong> Open Source</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- Interactive App Preview -->
-    <section class="showcase" id="preview">
-      <div class="container">
-        <div class="section-heading">
-          <h2>Designed to be understood at a glance</h2>
-          <p>Click any module below to inspect real screenshots from Moler.</p>
-        </div>
-
-        <div class="showcase-tabs" role="tablist" aria-label="Moler app screens">
-          <button class="tab-pill is-active" role="tab" aria-selected="true" data-screen="smart-care">Smart Care</button>
-          <button class="tab-pill" role="tab" aria-selected="false" data-screen="cleanup">Cleanup</button>
-          <button class="tab-pill" role="tab" aria-selected="false" data-screen="space-lens">Space Lens</button>
-          <button class="tab-pill" role="tab" aria-selected="false" data-screen="system-health">System Health</button>
-          <button class="tab-pill" role="tab" aria-selected="false" data-screen="performance">Performance</button>
-          <button class="tab-pill" role="tab" aria-selected="false" data-screen="settings">Settings</button>
-        </div>
-
-        <div class="mac-frame">
-          <div class="mac-frame-bar">
-            <div class="traffic-lights" aria-hidden="true">
-              <span class="dot dot--red"></span>
-              <span class="dot dot--yellow"></span>
-              <span class="dot dot--green"></span>
-            </div>
-            <div class="mac-frame-caption" id="screen-caption">
-              Smart Care — One intelligent sweep across caches, maintenance, installers &amp; dev clutter.
-            </div>
+            <a
+              href="https://github.com/sinaghodsi93/moler"
+              class="action-secondary"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Read the source
+            </a>
           </div>
-          <div class="mac-frame-viewport">
+
+          <p class="hero-footnote" id="download-meta">
+            Universal macOS DMG (15 MB) for Apple Silicon and Intel Macs running macOS 14 Sonoma through macOS 27. Free under GPL-3.0.
+          </p>
+        </div>
+
+        <div class="hero-stage-wrap">
+          <div class="stage-frame" id="hero-stage">
+            <canvas id="hero-canvas" aria-label="Interactive 3D Moler character sweeping cache particles inside an anodized Mac drive ring"></canvas>
             <img
-              id="screen-image"
-              src="assets/01-smart-care.jpg"
-              alt="Moler Smart Care screen"
-              width="1440"
-              height="920"
-              loading="eager"
+              src="assets/moler-sweep.jpg"
+              alt="Moler 3D mascot sweeping a Mac drive ring"
+              class="stage-fallback"
+              id="hero-fallback"
+              hidden
             />
+
+            <div class="stage-hud">
+              <div class="stage-readout">
+                <span class="status-dot" id="sweep-dot"></span>
+                <span id="sweep-status">9.61 GB cache clutter orbiting</span>
+              </div>
+              <button type="button" class="stage-trigger" id="sweep-trigger">
+                Sweep cache in 3D
+              </button>
+            </div>
+          </div>
+          <p class="stage-hint">Move your cursor to look around. Press Sweep cache in 3D to watch Moler clear the drive.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUIET MEASURED SPEC BAND -->
+    <section class="spec-band" aria-label="Key numbers">
+      <div class="shell spec-grid">
+        <div class="spec-item">
+          <div class="spec-value">0.0%</div>
+          <div class="spec-desc">Measured idle CPU with zero background daemons running when you are not on System Health.</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-value">Universal</div>
+          <div class="spec-desc">One signed bundle runs natively on Apple Silicon (M1–M4) and Intel Macs with Mole v1.76.0 built inside.</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-value">Dry-run first</div>
+          <div class="spec-desc">Every cache sweep shows sizes, folder paths, and one-click whitelist shields before removing a single byte.</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-value">Free forever</div>
+          <div class="spec-desc">No annual subscription, no telemetry phone-home, no dark patterns. Open source under GNU GPL-3.0.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- REAL APP INTERFACE WALKTHROUGH (MIRRORING MOLER'S REAL SIDEBAR) -->
+    <section class="section walkthrough" id="walkthrough">
+      <div class="shell">
+        <div class="section-intro">
+          <h2>Inspect the real macOS app before you download</h2>
+          <p>Every screenshot below is captured directly from Moler v1.0.6. Pick a section in the sidebar to step through the interface.</p>
+        </div>
+
+        <div class="app-mock">
+          <aside class="app-mock-rail" role="tablist" aria-label="Moler application sections">
+            <div class="rail-header">
+              <div class="traffic-dots" aria-hidden="true">
+                <span class="tl tl-r"></span>
+                <span class="tl tl-y"></span>
+                <span class="tl tl-g"></span>
+              </div>
+              <span class="rail-brand">Moler</span>
+            </div>
+
+            <button class="rail-item is-active" role="tab" aria-selected="true" data-screen="smart-care">
+              <span class="rail-title">Smart Care</span>
+              <span class="rail-sub">One-click checkup &amp; 3-stage progress</span>
+            </button>
+            <button class="rail-item" role="tab" aria-selected="false" data-screen="cleanup">
+              <span class="rail-title">Cleanup</span>
+              <span class="rail-sub">Caches, logs &amp; whitelist shields</span>
+            </button>
+            <button class="rail-item" role="tab" aria-selected="false" data-screen="space-lens">
+              <span class="rail-title">Space Lens</span>
+              <span class="rail-sub">Interactive 2D folder map</span>
+            </button>
+            <button class="rail-item" role="tab" aria-selected="false" data-screen="system-health">
+              <span class="rail-title">System Health</span>
+              <span class="rail-sub">CPU cores, memory &amp; Free Up RAM</span>
+            </button>
+            <button class="rail-item" role="tab" aria-selected="false" data-screen="performance">
+              <span class="rail-title">Performance</span>
+              <span class="rail-sub">19 safe macOS maintenance tasks</span>
+            </button>
+            <button class="rail-item" role="tab" aria-selected="false" data-screen="settings">
+              <span class="rail-title">Settings</span>
+              <span class="rail-sub">Login item, Menu Bar &amp; Touch ID</span>
+            </button>
+          </aside>
+
+          <div class="app-mock-stage">
+            <div class="app-mock-viewport">
+              <img
+                id="screen-image"
+                src="assets/01-smart-care.jpg"
+                alt="Moler Smart Care screen"
+                width="1440"
+                height="920"
+                loading="eager"
+              />
+            </div>
+            <div class="app-mock-caption" id="screen-caption">
+              Smart Care runs caches, maintenance checks, and leftover scans together behind a live 3-stage progress bar.
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Feature Grid -->
-    <section class="features" id="features">
-      <div class="container">
-        <div class="section-heading">
-          <h2>Everything you expect from a flagship Mac cleaner</h2>
-          <p>Built natively in SwiftUI on top of the battle-tested open-source Mole engine.</p>
+    <!-- EDITORIAL BAND 1: CLEANUP & WHITELIST SAFETY (WITH 3D SWEEP MASCOT) -->
+    <section class="section editorial-band">
+      <div class="shell split-band">
+        <figure class="mascot-artwork">
+          <img src="assets/moler-sweep.jpg" alt="Moler 3D mascot sweeping a Mac drive with a glowing mint brush" width="960" height="960" loading="lazy" />
+        </figure>
+
+        <div class="band-copy">
+          <h2>See exactly what is taking space before anything disappears</h2>
+          <p>
+            Most cleaners ask you to trust a mystery number and press Clean. Moler runs Mole's non-destructive preview first, groups every cache and leftover into an interactive breakdown, and lets you protect any folder permanently with one click.
+          </p>
+          <ul class="plain-list">
+            <li>Reveals any cache, build directory, or leftover installer right in Finder.</li>
+            <li>Syncs your protection whitelist directly with <code>~/.config/mole/whitelist</code> so GUI and CLI always agree.</li>
+            <li>Moves uninstalled apps, installers, and developer build folders to macOS Trash by default so mistakes are reversible.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- EDITORIAL BAND 2: INTERACTIVE 3D SPACE LENS TREEMAP (THREE.JS + PEEKING MASCOT) -->
+    <section class="section editorial-band" id="space-lens">
+      <div class="shell split-band split-band--reverse">
+        <div class="treemap-stage-wrap">
+          <div class="treemap-frame" id="spacelens-stage">
+            <canvas id="spacelens-canvas" aria-label="Interactive 3D Space Lens folder map"></canvas>
+            <div class="treemap-inspector" id="treemap-inspector">
+              <div class="inspector-left">
+                <span class="inspector-swatch" id="treemap-swatch"></span>
+                <div>
+                  <div class="inspector-name" id="treemap-name">Applications</div>
+                  <div class="inspector-path" id="treemap-path">/Applications</div>
+                </div>
+              </div>
+              <div class="inspector-size" id="treemap-size">38.4 GB</div>
+            </div>
+          </div>
+          <p class="stage-hint">Hover or tap any 3D block to inspect how Moler maps storage visually.</p>
         </div>
 
-        <div class="feature-grid">
-          <article class="card">
-            <div class="card-badge badge--mint">Smart Care &amp; Cleanup</div>
-            <h3>Preview everything before deleting</h3>
+        <div class="band-copy">
+          <div class="mascot-badge-row">
+            <img src="assets/moler-peek.jpg" alt="Moler 3D mascot peeking through a metallic ring" width="76" height="76" class="mascot-thumb" loading="lazy" />
+            <div>
+              <h2>Visual Space Lens without the guesswork</h2>
+            </div>
+          </div>
+          <p>
+            Point Space Lens at your home folder, Applications, Downloads, or an external drive. Moler calls Mole's native Go disk analyzer directly to build a proportional storage map and surface your biggest files immediately.
+          </p>
+          <p>
+            Click any folder tile to drill inside, retrace your steps through clickable breadcrumbs, or send forgotten multi-gigabyte disk images and archives straight to Trash.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- EDITORIAL BAND 3: FREE UP RAM, MENU BAR & ZERO-BLOAT ARCHITECTURE -->
+    <section class="section" id="performance">
+      <div class="shell">
+        <div class="section-intro">
+          <h2>Built like a native Mac tool, not a web wrapper</h2>
+          <p>Closing the window removes Moler from your Dock while keeping its custom mascot Menu Bar monitor quiet and ready.</p>
+        </div>
+
+        <div class="asym-grid">
+          <article class="feature-panel feature-panel--wide">
+            <h3>One-click Free Up RAM with honest numbers</h3>
             <p>
-              Runs a non-destructive dry run first with an interactive Donut breakdown, 3-stage live progress bar, Reveal in Finder, and one-click Whitelist protection so nothing important is ever touched.
+              Trigger Apple's built-in memory cache purge from System Health, Performance, or right inside the Menu Bar monitor. Moler measures real Mach virtual-memory counters before and after and tells you truthfully how much inactive RAM was reclaimed.
+            </p>
+            <div class="metric-row">
+              <div>
+                <div class="metric-big">0 processes</div>
+                <div class="metric-label">Idle background daemons</div>
+              </div>
+              <div>
+                <div class="metric-big">Direct Go</div>
+                <div class="metric-label">Bypasses shell wrappers</div>
+              </div>
+              <div>
+                <div class="metric-big">6 workers</div>
+                <div class="metric-label">Parallel native folder sizing</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="feature-panel">
+            <h3>Complete Uninstaller &amp; Apple Silicon Slimmer</h3>
+            <p>
+              Removing an app traces its Library caches, preferences, sandbox containers, and LaunchAgents. On M-series Macs, Universal Slimmer strips unused <code>x86_64</code> Intel binaries after verifying code signatures and Gatekeeper status.
             </p>
           </article>
 
-          <article class="card">
-            <div class="card-badge badge--teal">Visual Space Lens</div>
-            <h3>Spot massive folders in seconds</h3>
-            <p>
-              Explore your startup disk or any folder through an interactive 2D Treemap, clickable breadcrumbs, and a Largest Files spotlight powered directly by Mole's fast Go disk analyzer.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-badge badge--cyan">System Health &amp; RAM</div>
-            <h3>Free Up RAM &amp; live telemetry</h3>
-            <p>
-              Watch per-core CPU bars, Memory Composition, Disk I/O, Network, and Battery health — plus one-click native <strong>Free Up RAM</strong> right from System Health, Performance, or the custom Moler Menu Bar monitor.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-badge badge--coral">Applications &amp; Slimmer</div>
-            <h3>Zero leftovers &amp; Intel slice slimming</h3>
-            <p>
-              Traces caches, preferences, containers, and LaunchAgents before moving apps safely to Trash. On Apple Silicon, strip unused Intel (<code>x86_64</code>) slices with code-sign &amp; Gatekeeper verification.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-badge badge--amber">Zero Setup</div>
+          <article class="feature-panel">
             <h3>Built-in Universal Mole engine</h3>
             <p>
-              Ships with a SHA-256 verified Universal (<code>arm64</code> + <code>x86_64</code>) Mole engine right inside <code>Moler.app</code>, plus one-click automatic updates in Settings — no Homebrew or Terminal commands required.
-            </p>
-          </article>
-
-          <article class="card">
-            <div class="card-badge badge--violet">Featherweight Craft</div>
-            <h3>0.0% idle CPU &amp; Dock-free menu bar</h3>
-            <p>
-              Closing the window hides Moler from the Dock while keeping its custom mascot Menu Bar monitor alive with zero background daemons running at idle. Smooth from macOS 14 Sonoma through macOS 27.
+              Moler bundles SHA-256 verified Universal Mole binaries directly inside <code>Moler.app</code>. Your non-technical friends never have to open Terminal or install Homebrew — and Settings can update Mole automatically in one click.
             </p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- Install & First-Open Guide -->
-    <section class="install" id="install">
-      <div class="container">
-        <div class="section-heading">
-          <h2>Ready in under 30 seconds</h2>
-          <p>No subscriptions, no account, no Terminal.</p>
+    <!-- TRUE 1-2-3 INSTALL SEQUENCE + FIRST-OPEN GATEKEEPER DISCLOSURE -->
+    <section class="section install-section" id="install">
+      <div class="shell">
+        <div class="section-intro">
+          <h2>Install in three quick steps</h2>
+          <p>No account, no Homebrew, no Terminal.</p>
         </div>
 
-        <div class="steps-grid">
-          <div class="step-card">
-            <span class="step-num">1</span>
-            <h3>Download Universal DMG</h3>
-            <p>One package works natively on both Apple Silicon (M1–M4) and Intel Macs.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">2</span>
-            <h3>Drag to Applications</h3>
-            <p>Open the DMG and drag <strong>Moler.app</strong> into your <strong>Applications</strong> folder.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">3</span>
-            <h3>Open &amp; Scan</h3>
-            <p>Launch Moler from Applications or Spotlight and click <strong>Scan</strong>.</p>
-          </div>
-        </div>
+        <ol class="install-steps">
+          <li>
+            <span class="step-index">1</span>
+            <h3>Download the Universal DMG</h3>
+            <p>One file supports both Apple Silicon and Intel Macs on macOS 14 Sonoma through macOS 27.</p>
+          </li>
+          <li>
+            <span class="step-index">2</span>
+            <h3>Drag Moler into Applications</h3>
+            <p>Open the disk image and drop <strong>Moler.app</strong> onto the Applications shortcut.</p>
+          </li>
+          <li>
+            <span class="step-index">3</span>
+            <h3>Launch and press Scan</h3>
+            <p>Open Moler from Applications or Spotlight. The built-in Mole engine is already ready.</p>
+          </li>
+        </ol>
 
-        <details class="gatekeeper-box">
+        <details class="gatekeeper-panel">
           <summary>
-            <span class="gatekeeper-title">First time opening? See how to approve macOS Gatekeeper (1-time step)</span>
-            <span class="gatekeeper-chevron" aria-hidden="true">▾</span>
+            <span>Seeing a macOS security notice on first launch? Here is the one-time approval flow</span>
+            <span class="summary-caret" aria-hidden="true">▾</span>
           </summary>
-          <div class="gatekeeper-body">
+          <div class="gatekeeper-content">
             <p>
-              Because Moler is free open-source software without a paid Apple Developer ID notarization certificate, macOS may ask you to confirm opening it once:
+              Moler is free open-source software and is not notarized with a paid Apple Developer account, so macOS asks you to approve opening it once:
             </p>
             <ol>
-              <li>Open <strong>Moler</strong> once, then click <strong>Done</strong> on the macOS alert.</li>
-              <li>Open <strong>System Settings → Privacy &amp; Security</strong> and scroll down to <strong>Security</strong>.</li>
+              <li>Try opening <strong>Moler</strong> once, then click <strong>Done</strong> on the macOS alert.</li>
+              <li>Open <strong>System Settings → Privacy &amp; Security</strong> and scroll down to the <strong>Security</strong> section.</li>
               <li>Click <strong>Open Anyway</strong> next to <strong>Moler</strong> and confirm with your password or Touch ID.</li>
             </ol>
-            <p class="gatekeeper-note">macOS remembers your approval permanently and will open Moler normally from then on.</p>
+            <p class="muted-note">macOS remembers your approval permanently and opens Moler normally every time after.</p>
           </div>
         </details>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-brand">
+  <footer class="footer">
+    <div class="shell footer-inner">
+      <div class="footer-left">
         <img src="assets/moler-icon.png" alt="" width="24" height="24" aria-hidden="true" />
-        <span><strong>Moler</strong> · Open-Source GPL-3.0</span>
+        <span>Moler is open-source software licensed under GNU GPL-3.0.</span>
       </div>
       <div class="footer-links">
-        <a href="https://github.com/sinaghodsi93/moler" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
-        <a href="https://github.com/sinaghodsi93/moler/releases" target="_blank" rel="noopener noreferrer">All Releases</a>
-        <a href="https://github.com/sinaghodsi93/moler/issues" target="_blank" rel="noopener noreferrer">Report Issue</a>
-        <a href="https://github.com/tw93/mole" target="_blank" rel="noopener noreferrer">Powered by tw93/mole</a>
+        <a href="https://github.com/sinaghodsi93/moler" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/sinaghodsi93/moler/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/sinaghodsi93/moler/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/tw93/mole" target="_blank" rel="noopener noreferrer">Mole CLI (tw93/mole)</a>
       </div>
     </div>
   </footer>
 
+  <script type="module" src="scene-3d.js"></script>
   <script src="app.js" defer></script>
 </body>
 </html>

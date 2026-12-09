@@ -5,6 +5,20 @@ final class MolerAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        configureWindows()
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        configureWindows()
+    }
+
+    private func configureWindows() {
+        for window in NSApp.windows where window.canBecomeMain {
+            window.isMovableByWindowBackground = true
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.backgroundColor = .clear
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -30,12 +44,11 @@ struct MolerApp: App {
         Window("Moler", id: "main") {
             MainShellView()
                 .environment(appState)
-                .preferredColorScheme(appState.preferences.appearanceMode.colorScheme)
-                .frame(minWidth: 980, minHeight: 660)
+                .preferredColorScheme(.dark)
+                .frame(minWidth: 960, minHeight: 640)
         }
-        .defaultSize(width: 1180, height: 780)
-        .windowStyle(.titleBar)
-        .windowToolbarStyle(.unified(showsTitle: false))
+        .defaultSize(width: 1080, height: 690)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings...") {
@@ -48,7 +61,7 @@ struct MolerApp: App {
         MenuBarExtra(isInserted: $prefs.showMenuBarExtra) {
             MenuBarMonitorView()
                 .environment(appState)
-                .preferredColorScheme(appState.preferences.appearanceMode.colorScheme)
+                .preferredColorScheme(.dark)
         } label: {
             menuBarLabel
         }

@@ -15,7 +15,7 @@ struct SettingsView: View {
                     icon: NavigationSection.settings.icon,
                     accent: NavigationSection.settings.accentColor
                 ) {
-                    DSMolerMascotView(pose: .appIcon, size: 44)
+                    DSMolerHeroArtwork(pose: .appIcon, size: 44, glowColor: DS.Colors.brandPrimary)
                 }
 
                 // 1. Startup & Menu Bar

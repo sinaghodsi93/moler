@@ -192,7 +192,7 @@ struct ClutterView: View {
                 } else if state.installers.isEmpty {
                     DSTokenCard(padding: DS.Space.xl) {
                         VStack(spacing: DS.Space.sm) {
-                            DSMolerMascotView(pose: .peeking, size: 96, accent: DS.Colors.success)
+                            DSVisualMedallion(icon: "checkmark.seal.fill", accent: DS.Colors.success, size: 74)
                             Text("No Leftover Installers Found")
                                 .font(DS.Font.sectionTitle)
                             Text("Your Mac has no forgotten disk images or installer packages.")
@@ -373,7 +373,7 @@ struct ClutterView: View {
                 } else if state.purgeArtifacts.isEmpty {
                     DSTokenCard(padding: DS.Space.xl) {
                         VStack(spacing: DS.Space.sm) {
-                            DSMolerMascotView(pose: .peeking, size: 96, accent: NavigationSection.clutter.accentColor)
+                            DSVisualMedallion(icon: "hammer.fill", accent: NavigationSection.clutter.accentColor, size: 74)
                             Text("No Project Artifacts Found")
                                 .font(DS.Font.sectionTitle)
                             Text("Add your code folders via Scan Folders or click Scan Projects.")

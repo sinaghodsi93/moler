@@ -7,34 +7,139 @@ struct SpaceLensView: View {
     @State private var showTrashConfirm: Bool = false
 
     var body: some View {
-        ScrollView {
+        Group {
+            if state.isAnalyzing {
+                scanningStage
+            } else if let response = state.analyzeResponse {
+                resultsStage(response)
+            } else {
+                readyHeroStage
+            }
+        }
+        .confirmationDialog(
+            "Move Item to Trash?",
+            isPresented: $showTrashConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Move to Trash", role: .destructive) {
+                if let path = pendingTrashPath {
+                    Task { await state.trashAnalyzedPath(path) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let path = pendingTrashPath {
+                Text("\"\(URL(fileURLWithPath: path).lastPathComponent)\" will be moved safely to your Mac's Trash.")
+            }
+        }
+    }
+
+    // MARK: - CleanMyMac Space Lens Hero Stage (with 3D Peeking Moler Portal)
+
+    private var readyHeroStage: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 24)
+
+            DSMolerHeroArtwork(
+                pose: .peeking,
+                size: 204,
+                glowColor: DS.Colors.teal
+            )
+            .padding(.bottom, DS.Space.md)
+
+            Text("Space Lens")
+                .font(DS.Font.heroTitle)
+                .foregroundStyle(.white)
+
+            Text("Build an interactive visual storage map to spot your biggest folders and files in seconds.")
+                .font(DS.Font.heroSubtitle)
+                .foregroundStyle(DS.Colors.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 480)
+                .padding(.top, DS.Space.xs)
+
+            HStack(spacing: DS.Space.xs) {
+                quickLocationPill(title: "Home", icon: "house.fill", path: NSHomeDirectory())
+                quickLocationPill(title: "Applications", icon: "square.grid.2x2.fill", path: "/Applications")
+                quickLocationPill(title: "Downloads", icon: "arrow.down.circle.fill", path: "\(NSHomeDirectory())/Downloads")
+                quickLocationPill(title: "Library", icon: "books.vertical.fill", path: "\(NSHomeDirectory())/Library")
+                Button {
+                    pickCustomFolder()
+                } label: {
+                    Label("Choose Folder...", systemImage: "folder.badge.plus")
+                }
+                .buttonStyle(DSSecondaryButtonStyle(compact: true))
+            }
+            .padding(.top, DS.Space.lg)
+
+            Spacer(minLength: 20)
+
+            DSCircularActionOrb(title: "Scan", subtitle: "Home", section: .spaceLens) {
+                Task { await state.analyzePath(NSHomeDirectory(), pushHistory: false) }
+            }
+            .padding(.bottom, DS.Space.md)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, DS.Space.page)
+    }
+
+    private var scanningStage: some View {
+        VStack {
+            Spacer()
+            DSScanRadarPulse(
+                accent: NavigationSection.spaceLens.accentColor,
+                icon: "chart.pie.fill",
+                title: "Mapping Disk Usage...",
+                subtitle: "Measuring \(state.analyzeCurrentPath ?? "Mac storage overview") with Mole's fast disk analyzer",
+                mascotPose: .peeking
+            )
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(DS.Space.page)
+    }
+
+    // MARK: - Interactive Treemap Results Stage
+
+    private func resultsStage(_ response: AnalyzeResponse) -> some View {
+        let entries = (response.entries ?? []).sorted { $0.size > $1.size }
+        let totalBytes = max(1, response.totalSize ?? entries.reduce(0) { $0 + $1.size })
+        let largeFiles = (response.largeFiles ?? []).sorted { $0.size > $1.size }
+
+        let treemapItems: [DSTreemapItem] = entries.enumerated().map { idx, entry in
+            DSTreemapItem(
+                id: entry.id,
+                name: entry.name,
+                path: entry.path,
+                sizeBytes: entry.size,
+                isDir: entry.isDir,
+                color: DS.Colors.chartColor(at: idx)
+            )
+        }
+
+        return ScrollView {
             VStack(alignment: .leading, spacing: DS.Space.lg) {
                 DSPageHeader(
                     title: "Space Lens",
-                    subtitle: "Interactive visual storage map — click any tile or folder to zoom in and uncover space hogs.",
+                    subtitle: "Click any colored tile or folder row to zoom inside.",
                     icon: NavigationSection.spaceLens.icon,
                     accent: NavigationSection.spaceLens.accentColor
                 ) {
                     HStack(spacing: DS.Space.xs) {
-                        Button {
-                            pickCustomFolder()
-                        } label: {
+                        Button { pickCustomFolder() } label: {
                             Label("Choose Folder...", systemImage: "folder.badge.plus")
                         }
-                        .buttonStyle(DSSecondaryButtonStyle())
-                        .disabled(state.isAnalyzing)
+                        .buttonStyle(DSSecondaryButtonStyle(compact: true))
 
                         Button {
                             Task { await state.analyzePath(state.analyzeCurrentPath, pushHistory: false) }
                         } label: {
                             Label("Rescan", systemImage: "arrow.clockwise")
                         }
-                        .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.spaceLens.accentColor))
-                        .disabled(state.isAnalyzing)
+                        .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.spaceLens.accentColor, compact: true))
                     }
                 }
 
-                // Quick locations + interactive Breadcrumbs
                 VStack(alignment: .leading, spacing: DS.Space.xs) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: DS.Space.xs) {
@@ -47,7 +152,7 @@ struct SpaceLensView: View {
                                 .buttonStyle(DSSecondaryButtonStyle(compact: true))
                             }
 
-                            quickLocationPill(title: "Mac Overview", icon: "macbook", path: nil)
+                            quickLocationPill(title: "Overview", icon: "macbook", path: nil)
                             quickLocationPill(title: "Home", icon: "house.fill", path: NSHomeDirectory())
                             quickLocationPill(title: "Applications", icon: "square.grid.2x2.fill", path: "/Applications")
                             quickLocationPill(title: "Downloads", icon: "arrow.down.circle.fill", path: "\(NSHomeDirectory())/Downloads")
@@ -69,63 +174,132 @@ struct SpaceLensView: View {
                     }
                 }
 
-                if state.isAnalyzing {
-                    DSTokenCard(padding: DS.Space.xxl, accentGlow: NavigationSection.spaceLens.accentColor) {
-                        DSScanRadarPulse(
-                            accent: NavigationSection.spaceLens.accentColor,
-                            icon: "chart.pie.fill",
-                            title: "Mapping Disk Usage...",
-                            subtitle: "Measuring \(state.analyzeCurrentPath ?? "Mac storage overview") with Mole's fast disk analyzer",
-                            mascotPose: .peeking
-                        )
+                // 2D Visual Treemap
+                DSTokenCard(padding: DS.Space.lg, accentGlow: NavigationSection.spaceLens.accentColor) {
+                    VStack(alignment: .leading, spacing: DS.Space.sm) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Interactive Space Map")
+                                    .font(DS.Font.sectionTitle)
+                                    .foregroundStyle(.white)
+                                Text(
+                                    (response.totalFiles ?? 0) > 0
+                                        ? "\((response.totalFiles ?? 0).formatted()) files · Click any tile to drill down"
+                                        : "Click any colored folder tile to drill inside"
+                                )
+                                .font(DS.Font.caption)
+                                .foregroundStyle(DS.Colors.textSecondary)
+                            }
+                            Spacer()
+                            Text(DS.Format.bytes(totalBytes))
+                                .font(DS.Font.displayMetric)
+                                .monospacedDigit()
+                                .foregroundStyle(.white)
+                        }
+
+                        if !treemapItems.isEmpty {
+                            DSVisualTreemapView(items: treemapItems) { tapped in
+                                if tapped.isDir {
+                                    Task { await state.analyzePath(tapped.path, pushHistory: true) }
+                                } else {
+                                    state.revealInFinder(tapped.path)
+                                }
+                            }
+                            .frame(height: 254)
+                        }
                     }
-                } else if let response = state.analyzeResponse {
-                    analysisContent(response)
-                } else {
-                    DSTokenCard(padding: DS.Space.xxl, accentGlow: NavigationSection.spaceLens.accentColor) {
-                        VStack(spacing: DS.Space.sm) {
-                            DSMolerMascotView(
-                                pose: .peeking,
-                                size: 108,
-                                accent: NavigationSection.spaceLens.accentColor,
-                                animated: true
-                            )
-                            Text("Explore Your Storage Visually")
+                }
+
+                // Folders & Items
+                DSTokenCard(padding: DS.Space.md) {
+                    VStack(alignment: .leading, spacing: DS.Space.sm) {
+                        HStack {
+                            Label("Folders & Items", systemImage: "folder.fill")
                                 .font(DS.Font.sectionTitle)
-                            Text("Pick any folder above to render an interactive 2D storage treemap.")
+                                .foregroundStyle(.white)
+                            Spacer()
+                            DSStatusPill(text: "\(entries.count) items", color: NavigationSection.spaceLens.accentColor)
+                        }
+
+                        if entries.isEmpty {
+                            Text("This folder is empty.")
                                 .font(DS.Font.body)
                                 .foregroundStyle(DS.Colors.textSecondary)
-                            Button("Scan Home Folder") {
-                                Task { await state.analyzePath(NSHomeDirectory(), pushHistory: false) }
+                                .padding(.vertical, DS.Space.md)
+                        } else {
+                            LazyVStack(spacing: DS.Space.xs) {
+                                ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
+                                    entryRow(entry, totalBytes: totalBytes, color: DS.Colors.chartColor(at: idx))
+                                }
                             }
-                            .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.spaceLens.accentColor))
                         }
-                        .frame(maxWidth: .infinity)
+                    }
+                }
+
+                if !largeFiles.isEmpty {
+                    DSTokenCard(padding: DS.Space.md, accentGlow: DS.Colors.warning) {
+                        VStack(alignment: .leading, spacing: DS.Space.sm) {
+                            HStack {
+                                Label("Largest Files Here", systemImage: "doc.badge.ellipsis")
+                                    .font(DS.Font.sectionTitle)
+                                    .foregroundStyle(.white)
+                                Spacer()
+                                DSStatusPill(text: "Top \(min(15, largeFiles.count))", color: DS.Colors.warning)
+                            }
+                            let maxFile = max(1, largeFiles.first?.size ?? 1)
+                            LazyVStack(spacing: DS.Space.xs) {
+                                ForEach(largeFiles.prefix(15)) { file in
+                                    HStack(spacing: DS.Space.sm) {
+                                        AppIconView(path: file.path, size: 24)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(file.name)
+                                                .font(DS.Font.bodyStrong)
+                                                .foregroundStyle(.white)
+                                                .lineLimit(1)
+                                            Text(ConfigManager.compactTilde(file.path))
+                                                .font(DS.Font.monoSmall)
+                                                .foregroundStyle(DS.Colors.textSecondary)
+                                                .lineLimit(1)
+                                                .truncationMode(.middle)
+                                        }
+                                        Spacer()
+                                        GeometryReader { geo in
+                                            ZStack(alignment: .leading) {
+                                                Capsule().fill(DS.Surface.track)
+                                                Capsule()
+                                                    .fill(DS.Colors.warning)
+                                                    .frame(width: max(4, geo.size.width * CGFloat(Double(file.size) / Double(maxFile))))
+                                            }
+                                        }
+                                        .frame(width: 72, height: 5)
+
+                                        Text(DS.Format.bytes(file.size))
+                                            .font(DS.Font.captionStrong.monospacedDigit())
+                                            .foregroundStyle(DS.Colors.warning)
+                                            .frame(minWidth: 68, alignment: .trailing)
+
+                                        Button { state.revealInFinder(file.path) } label: {
+                                            Image(systemName: "folder").foregroundStyle(DS.Colors.textSecondary)
+                                        }
+                                        .buttonStyle(.borderless)
+
+                                        Button {
+                                            pendingTrashPath = file.path
+                                            showTrashConfirm = true
+                                        } label: {
+                                            Image(systemName: "trash").foregroundStyle(DS.Colors.danger)
+                                        }
+                                        .buttonStyle(.borderless)
+                                    }
+                                    .padding(.vertical, 3)
+                                }
+                            }
+                        }
                     }
                 }
             }
             .padding(DS.Space.page)
-        }
-        .task {
-            if state.analyzeResponse == nil && !state.isAnalyzing {
-                await state.analyzePath(NSHomeDirectory(), pushHistory: false)
-            }
-        }
-        .confirmationDialog(
-            "Move Item to Trash?",
-            isPresented: $showTrashConfirm,
-            titleVisibility: .visible
-        ) {
-            Button("Move to Trash", role: .destructive) {
-                if let path = pendingTrashPath {
-                    Task { await state.trashAnalyzedPath(path) }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            if let path = pendingTrashPath {
-                Text("\"\(URL(fileURLWithPath: path).lastPathComponent)\" will be moved safely to your Mac's Trash.")
-            }
+            .padding(.top, DS.Space.sm)
         }
     }
 
@@ -159,7 +333,7 @@ struct SpaceLensView: View {
                     } label: {
                         Text(crumb.name)
                             .font(idx == crumbs.count - 1 ? DS.Font.captionStrong : DS.Font.caption)
-                            .foregroundStyle(idx == crumbs.count - 1 ? NavigationSection.spaceLens.accentColor : DS.Colors.textSecondary)
+                            .foregroundStyle(idx == crumbs.count - 1 ? .white : DS.Colors.textSecondary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -172,173 +346,20 @@ struct SpaceLensView: View {
     }
 
     private func quickLocationPill(title: String, icon: String, path: String?) -> some View {
-        let isActive = state.analyzeCurrentPath == path
+        let isActive = state.analyzeCurrentPath == path && state.analyzeResponse != nil
         return Button {
             Task { await state.analyzePath(path, pushHistory: true) }
         } label: {
             Label(title, systemImage: icon)
                 .font(DS.Font.captionStrong)
                 .padding(.horizontal, DS.Space.sm)
-                .padding(.vertical, 6)
-                .background(
-                    Capsule().fill(
-                        isActive
-                            ? NavigationSection.spaceLens.accentColor.opacity(0.20)
-                            : DS.Surface.track
-                    )
-                )
-                .overlay(
-                    Capsule().strokeBorder(
-                        isActive ? NavigationSection.spaceLens.accentColor.opacity(0.35) : .clear,
-                        lineWidth: 1
-                    )
-                )
-                .foregroundStyle(isActive ? NavigationSection.spaceLens.accentColor : DS.Colors.textPrimary)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(isActive ? Color.white.opacity(0.22) : Color.white.opacity(0.10)))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(isActive ? 0.38 : 0.16), lineWidth: 1))
+                .foregroundStyle(.white)
         }
         .buttonStyle(.plain)
         .disabled(state.isAnalyzing)
-    }
-
-    private func analysisContent(_ response: AnalyzeResponse) -> some View {
-        let entries = (response.entries ?? []).sorted { $0.size > $1.size }
-        let totalBytes = max(1, response.totalSize ?? entries.reduce(0) { $0 + $1.size })
-        let largeFiles = (response.largeFiles ?? []).sorted { $0.size > $1.size }
-
-        let treemapItems: [DSTreemapItem] = entries.enumerated().map { idx, entry in
-            DSTreemapItem(
-                id: entry.id,
-                name: entry.name,
-                path: entry.path,
-                sizeBytes: entry.size,
-                isDir: entry.isDir,
-                color: DS.Colors.chartColor(at: idx)
-            )
-        }
-
-        return VStack(alignment: .leading, spacing: DS.Space.lg) {
-            // Interactive 2D Visual Treemap Stage
-            DSTokenCard(padding: DS.Space.lg, accentGlow: NavigationSection.spaceLens.accentColor) {
-                VStack(alignment: .leading, spacing: DS.Space.sm) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Visual Space Map")
-                                .font(DS.Font.sectionTitle)
-                            Text(
-                                (response.totalFiles ?? 0) > 0
-                                    ? "\((response.totalFiles ?? 0).formatted()) files · Click any colored folder tile to drill inside"
-                                    : "Click any colored folder tile to drill inside"
-                            )
-                            .font(DS.Font.caption)
-                            .foregroundStyle(DS.Colors.textSecondary)
-                        }
-                        Spacer()
-                        Text(DS.Format.bytes(totalBytes))
-                            .font(DS.Font.displayMetric)
-                            .monospacedDigit()
-                            .foregroundStyle(NavigationSection.spaceLens.accentColor)
-                    }
-
-                    if !treemapItems.isEmpty {
-                        DSVisualTreemapView(items: treemapItems) { tapped in
-                            if tapped.isDir {
-                                Task { await state.analyzePath(tapped.path, pushHistory: true) }
-                            } else {
-                                state.revealInFinder(tapped.path)
-                            }
-                        }
-                        .frame(height: 256)
-                    }
-                }
-            }
-
-            // Detailed Folders & Items
-            DSTokenCard(padding: DS.Space.md) {
-                VStack(alignment: .leading, spacing: DS.Space.sm) {
-                    HStack {
-                        Label("Folders & Items", systemImage: "folder.fill")
-                            .font(DS.Font.sectionTitle)
-                        Spacer()
-                        DSStatusPill(text: "\(entries.count) items", color: NavigationSection.spaceLens.accentColor)
-                    }
-
-                    if entries.isEmpty {
-                        Text("This folder is empty.")
-                            .font(DS.Font.body)
-                            .foregroundStyle(DS.Colors.textSecondary)
-                            .padding(.vertical, DS.Space.md)
-                    } else {
-                        LazyVStack(spacing: DS.Space.xs) {
-                            ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
-                                entryRow(entry, totalBytes: totalBytes, color: DS.Colors.chartColor(at: idx))
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Largest Files Spotlight
-            if !largeFiles.isEmpty {
-                DSTokenCard(padding: DS.Space.md, accentGlow: DS.Colors.warning) {
-                    VStack(alignment: .leading, spacing: DS.Space.sm) {
-                        HStack {
-                            Label("Largest Files Spotlight", systemImage: "doc.badge.ellipsis")
-                                .font(DS.Font.sectionTitle)
-                                .foregroundStyle(DS.Colors.warning)
-                            Spacer()
-                            DSStatusPill(text: "Top \(min(15, largeFiles.count))", color: DS.Colors.warning)
-                        }
-                        let maxFile = max(1, largeFiles.first?.size ?? 1)
-                        LazyVStack(spacing: DS.Space.xs) {
-                            ForEach(largeFiles.prefix(15)) { file in
-                                HStack(spacing: DS.Space.sm) {
-                                    AppIconView(path: file.path, size: 24)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(file.name)
-                                            .font(DS.Font.bodyStrong)
-                                            .lineLimit(1)
-                                        Text(ConfigManager.compactTilde(file.path))
-                                            .font(DS.Font.monoSmall)
-                                            .foregroundStyle(DS.Colors.textSecondary)
-                                            .lineLimit(1)
-                                            .truncationMode(.middle)
-                                    }
-                                    Spacer()
-                                    GeometryReader { geo in
-                                        ZStack(alignment: .leading) {
-                                            Capsule().fill(DS.Surface.track)
-                                            Capsule()
-                                                .fill(DS.Colors.warning)
-                                                .frame(width: max(4, geo.size.width * CGFloat(Double(file.size) / Double(maxFile))))
-                                        }
-                                    }
-                                    .frame(width: 72, height: 5)
-
-                                    Text(DS.Format.bytes(file.size))
-                                        .font(DS.Font.captionStrong.monospacedDigit())
-                                        .foregroundStyle(DS.Colors.warning)
-                                        .frame(minWidth: 68, alignment: .trailing)
-
-                                    Button { state.revealInFinder(file.path) } label: {
-                                        Image(systemName: "folder")
-                                    }
-                                    .buttonStyle(.borderless)
-
-                                    Button {
-                                        pendingTrashPath = file.path
-                                        showTrashConfirm = true
-                                    } label: {
-                                        Image(systemName: "trash")
-                                            .foregroundStyle(DS.Colors.danger)
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                                .padding(.vertical, 3)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private func entryRow(_ entry: AnalyzeEntry, totalBytes: Int64, color: Color) -> some View {
@@ -346,17 +367,18 @@ struct SpaceLensView: View {
         return HStack(spacing: DS.Space.sm) {
             ZStack {
                 RoundedRectangle(cornerRadius: DS.Radius.xs, style: .continuous)
-                    .fill(color.opacity(0.16))
+                    .fill(color.opacity(0.24))
                     .frame(width: 28, height: 28)
                 Image(systemName: entry.isDir ? "folder.fill" : "doc.fill")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(color)
+                    .foregroundStyle(.white)
             }
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(entry.name)
                         .font(DS.Font.bodyStrong)
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                     Spacer()
                     Text(String(format: "%.1f%%", pct * 100))
@@ -364,6 +386,7 @@ struct SpaceLensView: View {
                         .foregroundStyle(DS.Colors.textSecondary)
                     Text(DS.Format.bytes(entry.size))
                         .font(DS.Font.bodyStrong.monospacedDigit())
+                        .foregroundStyle(.white)
                         .frame(minWidth: 74, alignment: .trailing)
                 }
                 GeometryReader { geo in
@@ -379,7 +402,7 @@ struct SpaceLensView: View {
 
             HStack(spacing: DS.Space.xs) {
                 Button { state.revealInFinder(entry.path) } label: {
-                    Image(systemName: "folder")
+                    Image(systemName: "folder").foregroundStyle(DS.Colors.textSecondary)
                 }
                 .buttonStyle(.borderless)
 
@@ -387,8 +410,7 @@ struct SpaceLensView: View {
                     pendingTrashPath = entry.path
                     showTrashConfirm = true
                 } label: {
-                    Image(systemName: "trash")
-                        .foregroundStyle(DS.Colors.danger)
+                    Image(systemName: "trash").foregroundStyle(DS.Colors.danger)
                 }
                 .buttonStyle(.borderless)
 

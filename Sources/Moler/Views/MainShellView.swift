@@ -3,38 +3,50 @@ import AppKit
 
 struct MainShellView: View {
     @Environment(AppState.self) private var state
+    @State private var hoveredSection: NavigationSection? = nil
 
     var body: some View {
-        @Bindable var bindableState = state
+        ZStack {
+            // Full-bleed atmospheric gradient spanning the entire window
+            DSAtmosphericCanvas(section: state.selectedSection)
 
-        ZStack(alignment: .bottom) {
-            NavigationSplitView {
+            HStack(spacing: 0) {
                 sidebar
-                    .navigationSplitViewColumnWidth(
-                        min: DS.Size.sidebarMin,
-                        ideal: DS.Size.sidebarIdeal,
-                        max: DS.Size.sidebarMax
+                    .frame(width: DS.Size.sidebarWidth)
+
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [.clear, DS.Surface.sidebarHairline, DS.Surface.sidebarHairline, .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
                     )
-            } detail: {
+                    .frame(width: 1)
+                    .padding(.vertical, DS.Space.xl)
+
                 detailContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(DS.Surface.canvas)
             }
-            .navigationSplitViewStyle(.balanced)
 
+            // Floating translucent toast notification
             if let toast = state.toastMessage {
-                HStack(spacing: DS.Space.xs) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(DS.Colors.success)
-                    Text(toast)
-                        .font(DS.Font.bodyStrong)
+                VStack {
+                    Spacer()
+                    HStack(spacing: DS.Space.xs) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(DS.Colors.success)
+                        Text(toast)
+                            .font(DS.Font.bodyStrong)
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, DS.Space.md)
+                    .padding(.vertical, DS.Space.sm - 2)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(DS.Surface.borderMedium, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.32), radius: 18, y: 8)
+                    .padding(.bottom, DS.Space.lg)
                 }
-                .padding(.horizontal, DS.Space.md)
-                .padding(.vertical, DS.Space.sm - 2)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(DS.Surface.borderMedium, lineWidth: 1))
-                .shadow(color: .black.opacity(0.18), radius: 16, y: 6)
-                .padding(.bottom, DS.Space.lg)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -44,154 +56,107 @@ struct MainShellView: View {
         }
     }
 
+    // MARK: - CleanMyMac-Inspired Floating Minimal Glass Sidebar
+
     private var sidebar: some View {
-        @Bindable var bindableState = state
-        return VStack(spacing: 0) {
-            // Brand mark + Health badge
-            HStack(spacing: DS.Space.sm) {
-                Group {
-                    if let iconPath = Bundle.main.path(forResource: "MolerIcon3D", ofType: "png"),
-                       let img = NSImage(contentsOfFile: iconPath) {
-                        Image(nsImage: img)
-                            .resizable()
-                            .interpolation(.high)
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 40, height: 40)
-                    } else {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: DS.Radius.sm + 1, style: .continuous)
-                                .fill(DS.Colors.heroGradient)
-                                .frame(width: 36, height: 36)
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.white)
-                        }
-                    }
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Moler")
-                        .font(DS.Font.sectionTitle)
-                    Text(state.envInfo.isInstalled ? "Mole CLI v\(state.envInfo.version)" : "Mole CLI Missing")
-                        .font(DS.Font.micro)
-                        .foregroundStyle(DS.Colors.textSecondary)
-                }
-                Spacer()
-                if let score = state.status?.healthScore {
-                    DSStatusPill(text: "\(score)", color: DS.Colors.health(for: score), icon: "heart.fill")
+        VStack(alignment: .leading, spacing: 0) {
+            // Breathing room for macOS traffic-light buttons
+            Spacer().frame(height: 52)
+
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(NavigationSection.primarySidebarItems) { section in
+                    sidebarPillButton(for: section)
                 }
             }
-            .padding(.horizontal, DS.Space.md)
-            .padding(.top, DS.Space.sm)
-            .padding(.bottom, DS.Space.sm)
+            .padding(.horizontal, DS.Space.sm)
 
-            List(selection: $bindableState.selectedSection) {
-                ForEach(NavigationSection.Group.allCases, id: \.self) { group in
-                    Section {
-                        ForEach(NavigationSection.allCases.filter { $0.group == group }) { section in
-                            sidebarRow(for: section)
-                                .tag(section)
-                        }
-                    } header: {
-                        Text(group.rawValue.uppercased())
-                            .font(DS.Font.micro)
-                            .foregroundStyle(DS.Colors.textMuted)
-                    }
-                }
+            Spacer()
+
+            // Bottom pinned Settings item (CleanMyMac Assistant position)
+            VStack(alignment: .leading, spacing: DS.Space.sm) {
+                sidebarPillButton(for: .settings)
             }
-            .listStyle(.sidebar)
-
-            Divider()
-
-            // Live visual disk footer
-            if let disk = state.status?.primaryDisk, let usedPct = disk.usedPercent {
-                Button {
-                    state.selectedSection = .spaceLens
-                } label: {
-                    VStack(alignment: .leading, spacing: DS.Space.xs) {
-                        HStack {
-                            Label("Macintosh HD", systemImage: "internaldrive.fill")
-                                .font(DS.Font.captionStrong)
-                                .foregroundStyle(DS.Colors.textPrimary)
-                            Spacer()
-                            Text("\(DS.Format.bytes(disk.freeBytes)) free")
-                                .font(DS.Font.micro.monospacedDigit())
-                                .foregroundStyle(DS.Colors.usage(for: usedPct))
-                        }
-
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(DS.Surface.track)
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [DS.Colors.usage(for: usedPct), DS.Colors.usage(for: usedPct).opacity(0.75)],
-                                            startPoint: .leading,
-                                            endPoint: .trailing
-                                        )
-                                    )
-                                    .frame(width: geo.size.width * CGFloat(min(1, max(0.03, usedPct / 100))))
-                            }
-                        }
-                        .frame(height: DS.Size.barHeightSM + 1)
-
-                        HStack {
-                            Text(String(format: "%.0f%% used", usedPct))
-                            Spacer()
-                            Text("Explore Space Lens →")
-                        }
-                        .font(DS.Font.micro)
-                        .foregroundStyle(DS.Colors.textSecondary)
-                    }
-                    .padding(.horizontal, DS.Space.md)
-                    .padding(.vertical, DS.Space.sm)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
+            .padding(.horizontal, DS.Space.sm)
+            .padding(.bottom, DS.Space.lg)
         }
     }
 
-    private func sidebarRow(for section: NavigationSection) -> some View {
+    private func sidebarPillButton(for section: NavigationSection) -> some View {
         let isSelected = state.selectedSection == section
-        return HStack(spacing: DS.Space.sm - 2) {
-            ZStack {
-                RoundedRectangle(cornerRadius: DS.Radius.xs + 1, style: .continuous)
-                    .fill(isSelected ? section.accentColor : section.accentColor.opacity(0.14))
-                    .frame(width: DS.Size.iconBadgeSM, height: DS.Size.iconBadgeSM)
+        let isHovered = hoveredSection == section
+
+        return Button {
+            withAnimation(DS.Motion.snappy) {
+                state.selectedSection = section
+            }
+        } label: {
+            HStack(spacing: DS.Space.sm) {
                 Image(systemName: section.icon)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : section.accentColor)
-            }
-            VStack(alignment: .leading, spacing: 1) {
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.78))
+                    .frame(width: 22, alignment: .center)
+
                 Text(section.rawValue)
-                    .font(isSelected ? DS.Font.bodyStrong : DS.Font.body)
-                Text(section.subtitle)
-                    .font(DS.Font.micro)
-                    .foregroundStyle(DS.Colors.textSecondary)
+                    .font(DS.Font.sidebarItem)
+                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.84))
                     .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                sidebarBadge(for: section)
             }
-            Spacer(minLength: 4)
-            badge(for: section)
+            .padding(.horizontal, DS.Space.sm + 2)
+            .padding(.vertical, 10)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
+                        .fill(DS.Surface.sidebarPill)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                        )
+                        .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
+                } else if isHovered {
+                    RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
+                        .fill(Color.white.opacity(0.07))
+                }
+            }
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, 3)
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            hoveredSection = hovering ? section : (hoveredSection == section ? nil : hoveredSection)
+        }
     }
 
     @ViewBuilder
-    private func badge(for section: NavigationSection) -> some View {
+    private func sidebarBadge(for section: NavigationSection) -> some View {
         switch section {
         case .systemJunk:
             if let preview = state.cleanPreview, preview.totalBytes > 0 {
-                DSStatusPill(text: preview.potentialLabel, color: section.accentColor)
+                Text(preview.potentialLabel)
+                    .font(DS.Font.micro.monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.white.opacity(0.18), in: Capsule())
             }
         case .clutter:
             let total = state.installers.count + state.purgeArtifacts.count
             if total > 0 {
-                DSStatusPill(text: "\(total)", color: section.accentColor)
+                Text("\(total)")
+                    .font(DS.Font.micro.monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color.white.opacity(0.18), in: Capsule())
             }
         default:
             EmptyView()
         }
     }
+
+    // MARK: - Detail Routing
 
     @ViewBuilder
     private var detailContent: some View {
@@ -223,19 +188,19 @@ struct MainShellView: View {
 
     private var missingMoleView: some View {
         VStack(spacing: DS.Space.md) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 46))
-                .foregroundStyle(DS.Colors.warning)
+            DSGlassHeroEmblem(icon: "exclamationmark.triangle.fill", accentTop: DS.Colors.warning, accentBottom: DS.Colors.danger, size: 132)
             Text("Mole CLI Not Detected")
-                .font(DS.Font.pageTitle)
-            Text("Install Mole via Homebrew to power this app:\nbrew install mole")
-                .font(DS.Font.body)
+                .font(DS.Font.heroTitle)
+                .foregroundStyle(.white)
+            Text("Install Mole via Homebrew to power Moler:\nbrew install mole")
+                .font(DS.Font.heroSubtitle)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(DS.Colors.textSecondary)
             Button("Re-check Installation") {
                 Task { state.envInfo = await MoleService.detectEnvironment() }
             }
             .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary))
+            .padding(.top, DS.Space.xs)
         }
         .padding(DS.Space.xxl)
     }

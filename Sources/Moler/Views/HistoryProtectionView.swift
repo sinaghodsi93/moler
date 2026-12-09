@@ -216,7 +216,7 @@ struct HistoryProtectionView: View {
                 if sessions.isEmpty {
                     DSTokenCard(padding: DS.Space.xl) {
                         VStack(spacing: DS.Space.sm) {
-                            DSMolerMascotView(pose: .peeking, size: 94, accent: NavigationSection.historyProtection.accentColor)
+                            DSVisualMedallion(icon: "clock.arrow.circlepath", accent: NavigationSection.historyProtection.accentColor, size: 74)
                             Text("No Cleanup Sessions Recorded Yet")
                                 .font(DS.Font.sectionTitle)
                             Text("Every clean, optimize, uninstall, and slim run is automatically logged here.")

@@ -3,13 +3,13 @@ import SwiftUI
 
 enum NavigationSection: String, CaseIterable, Identifiable {
     case smartCare = "Smart Care"
-    case systemJunk = "System Junk"
+    case systemJunk = "Cleanup"
+    case historyProtection = "Protection"
     case performance = "Performance"
     case applications = "Applications"
+    case clutter = "My Clutter"
     case spaceLens = "Space Lens"
-    case clutter = "Dev & Installers"
     case systemHealth = "System Health"
-    case historyProtection = "Protection & History"
     case settings = "Settings"
 
     var id: String { rawValue }
@@ -18,58 +18,54 @@ enum NavigationSection: String, CaseIterable, Identifiable {
         switch self {
         case .smartCare: return "sparkles"
         case .systemJunk: return "trash.slash.fill"
+        case .historyProtection: return "hand.raised.fill"
         case .performance: return "bolt.fill"
         case .applications: return "square.grid.2x2.fill"
-        case .spaceLens: return "chart.pie.fill"
-        case .clutter: return "hammer.fill"
+        case .clutter: return "folder.fill"
+        case .spaceLens: return "magnifyingglass.circle.fill"
         case .systemHealth: return "waveform.path.ecg"
-        case .historyProtection: return "shield.lefthalf.filled"
         case .settings: return "gearshape.fill"
         }
     }
 
     var subtitle: String {
         switch self {
-        case .smartCare: return "All-in-one checkup"
-        case .systemJunk: return "Caches & leftovers"
-        case .performance: return "19 maintenance tasks"
-        case .applications: return "Uninstall & slim"
-        case .spaceLens: return "Visual disk map"
-        case .clutter: return "DMGs & dev builds"
-        case .systemHealth: return "Live Mac telemetry"
-        case .historyProtection: return "Whitelist & logs"
-        case .settings: return "Login, menu bar & CLI"
+        case .smartCare: return "All-in-one Mac checkup"
+        case .systemJunk: return "Caches, logs & leftovers"
+        case .historyProtection: return "Whitelist & cleanup history"
+        case .performance: return "19 macOS maintenance tasks"
+        case .applications: return "Uninstaller & Intel slimmer"
+        case .clutter: return "Installers & dev artifacts"
+        case .spaceLens: return "Interactive visual disk map"
+        case .systemHealth: return "Live Mac telemetry cockpit"
+        case .settings: return "Login, menu bar & Mole CLI"
         }
     }
 
     var accentColor: Color {
         switch self {
-        case .smartCare: return DS.Colors.brandPrimary
+        case .smartCare: return DS.Colors.magenta
         case .systemJunk: return DS.Colors.brandSecondary
+        case .historyProtection: return DS.Colors.brandPrimary
         case .performance: return DS.Colors.warning
         case .applications: return DS.Colors.pink
-        case .spaceLens: return DS.Colors.teal
         case .clutter: return DS.Colors.violet
+        case .spaceLens: return DS.Colors.teal
         case .systemHealth: return DS.Colors.success
-        case .historyProtection: return DS.Colors.brandPrimary
         case .settings: return DS.Colors.slate
         }
     }
 
-    enum Group: String, CaseIterable {
-        case overview = "Overview"
-        case cleanup = "Cleanup & Speed"
-        case tools = "Explore & Protect"
-    }
-
-    var group: Group {
-        switch self {
-        case .smartCare:
-            return .overview
-        case .systemJunk, .performance, .applications, .clutter:
-            return .cleanup
-        case .spaceLens, .systemHealth, .historyProtection, .settings:
-            return .tools
-        }
+    static var primarySidebarItems: [NavigationSection] {
+        [
+            .smartCare,
+            .systemJunk,
+            .historyProtection,
+            .performance,
+            .applications,
+            .clutter,
+            .spaceLens,
+            .systemHealth
+        ]
     }
 }

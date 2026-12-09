@@ -1,12 +1,132 @@
 import SwiftUI
 import AppKit
 
-// MARK: - 3D Moler Mascot Component
+// MARK: - Full-Bleed Atmospheric Backdrop (CleanMyMac 5 Signature)
+
+struct DSAtmosphericCanvas: View {
+    let section: NavigationSection
+
+    var body: some View {
+        let p = DS.Backdrop.palette(for: section)
+        ZStack {
+            LinearGradient(
+                colors: [p.baseTopLeft, p.baseBottomRight],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            // Large luminous radial spotlight in upper-right hero zone
+            RadialGradient(
+                colors: [p.ambientOrb.opacity(0.62), p.ambientOrb.opacity(0.18), .clear],
+                center: UnitPoint(x: 0.64, y: 0.24),
+                startRadius: 20,
+                endRadius: 560
+            )
+
+            // Soft secondary accent glow behind the bottom circular action orb
+            RadialGradient(
+                colors: [p.orbButtonTop.opacity(0.24), .clear],
+                center: UnitPoint(x: 0.58, y: 0.94),
+                startRadius: 10,
+                endRadius: 240
+            )
+        }
+        .ignoresSafeArea()
+        .animation(DS.Motion.smooth, value: section)
+    }
+}
+
+// MARK: - Signature CleanMyMac Circular Action Orb Button
+
+struct DSCircularActionOrb: View {
+    let title: String
+    var subtitle: String? = nil
+    let section: NavigationSection
+    var isLoading: Bool = false
+    var isDisabled: Bool = false
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        let p = DS.Backdrop.palette(for: section)
+
+        Button(action: action) {
+            ZStack {
+                // Soft outer luminous aura
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [p.orbButtonTop.opacity(isHovering ? 0.65 : 0.45), .clear],
+                            center: .center,
+                            startRadius: 18,
+                            endRadius: isHovering ? 68 : 56
+                        )
+                    )
+                    .frame(width: 132, height: 132)
+
+                // Core glossy orb
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [p.orbButtonTop, p.orbButtonBottom],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .frame(width: DS.Size.orbSize, height: DS.Size.orbSize)
+                    .overlay(
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.32), .clear],
+                                    startPoint: .top,
+                                    endPoint: .center
+                                )
+                            )
+                            .padding(2)
+                    )
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.white.opacity(isHovering ? 0.85 : 0.55), lineWidth: 1.5)
+                    )
+                    .shadow(color: p.orbButtonBottom.opacity(0.55), radius: 16, y: 6)
+
+                VStack(spacing: 2) {
+                    if isLoading {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(.white)
+                    } else {
+                        Text(title)
+                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.white)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.82))
+                        }
+                    }
+                }
+            }
+            .scaleEffect(isHovering && !isDisabled ? 1.06 : 1.0)
+            .opacity(isDisabled ? 0.55 : 1.0)
+            .animation(DS.Motion.snappy, value: isHovering)
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled || isLoading)
+        .onHover { hovering in
+            isHovering = hovering
+        }
+    }
+}
+
+// MARK: - 3D Moler Character & Bespoke Glass Sculptures
 
 enum MolerMascotPose {
     case appIcon   // Masked macOS squircle icon
-    case sweeping  // 3D Moler with glowing cleaning brush
-    case peeking   // 3D Moler with goggles peeking out of portal ring
+    case sweeping  // 3D Moler with glowing brush emerging from Mac drive
+    case peeking   // 3D Moler with goggles peeking through glass portal
 
     fileprivate var resourceName: (String, String) {
         switch self {
@@ -17,16 +137,26 @@ enum MolerMascotPose {
     }
 }
 
-struct DSMolerMascotView: View {
+/// Rock-solid, clipped, non-drifting 3D hero artwork presenter.
+struct DSMolerHeroArtwork: View {
     let pose: MolerMascotPose
-    var size: CGFloat = 92
-    var accent: Color = DS.Colors.brandSecondary
-    var animated: Bool = false
-    @State private var floatUp = false
+    var size: CGFloat = 210
+    var glowColor: Color = DS.Colors.magenta
 
     var body: some View {
         let (name, ext) = pose.resourceName
-        Group {
+        ZStack {
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [glowColor.opacity(0.38), .clear],
+                        center: .center,
+                        startRadius: 20,
+                        endRadius: size * 0.72
+                    )
+                )
+                .frame(width: size * 1.35, height: size * 1.35)
+
             if let path = Bundle.main.path(forResource: name, ofType: ext),
                let img = NSImage(contentsOfFile: path) {
                 if pose == .appIcon {
@@ -35,49 +165,137 @@ struct DSMolerMascotView: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                         .frame(width: size, height: size)
+                        .shadow(color: Color.black.opacity(0.40), radius: 22, y: 12)
                 } else {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fill)
                         .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
                                 .strokeBorder(
                                     LinearGradient(
-                                        colors: [Color.white.opacity(0.35), accent.opacity(0.45)],
+                                        colors: [Color.white.opacity(0.45), glowColor.opacity(0.35), Color.white.opacity(0.12)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ),
                                     lineWidth: 1.5
                                 )
                         )
-                        .shadow(color: accent.opacity(0.32), radius: 14, y: 6)
-                }
-            } else {
-                ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                        .fill(DS.Colors.heroGradient)
-                        .frame(width: size, height: size)
-                    Image(systemName: "sparkles")
-                        .font(.system(size: size * 0.4, weight: .bold))
-                        .foregroundStyle(.white)
+                        .shadow(color: Color.black.opacity(0.42), radius: 24, y: 14)
                 }
             }
         }
-        .offset(y: animated && floatUp ? -5 : 0)
-        .animation(
-            animated ? .easeInOut(duration: 1.8).repeatForever(autoreverses: true) : .default,
-            value: floatUp
-        )
-        .onAppear {
-            if animated { floatUp = true }
-        }
+        .frame(width: size * 1.15, height: size * 1.15)
+        .clipped()
     }
 }
 
-// MARK: - Core Tokenized Card
+/// CleanMyMac-style sculptural 3D glass emblem for sections without a bespoke character render.
+struct DSGlassHeroEmblem: View {
+    let icon: String
+    let accentTop: Color
+    let accentBottom: Color
+    var size: CGFloat = 172
+
+    var body: some View {
+        ZStack {
+            // Ambient glow behind sculpture
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [accentTop.opacity(0.45), .clear],
+                        center: .center,
+                        startRadius: 12,
+                        endRadius: size * 0.72
+                    )
+                )
+                .frame(width: size * 1.35, height: size * 1.35)
+
+            // Back tilted frosted glass disc
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.24), Color.white.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size * 0.88, height: size * 0.88)
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.30), lineWidth: 1.2)
+                )
+                .rotationEffect(.degrees(-8))
+                .offset(x: -10, y: 8)
+
+            // Front sculptural glossy tile
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [accentTop, accentBottom],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size * 0.84, height: size * 0.84)
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.34), .clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                        .padding(2)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.42), lineWidth: 1.4)
+                )
+                .shadow(color: Color.black.opacity(0.36), radius: 20, y: 12)
+
+            Image(systemName: icon)
+                .font(.system(size: size * 0.34, weight: .semibold))
+                .foregroundStyle(.white)
+                .shadow(color: Color.black.opacity(0.25), radius: 6, y: 3)
+        }
+        .frame(width: size * 1.2, height: size * 1.15)
+        .clipped()
+    }
+}
+
+struct DSVisualMedallion: View {
+    let icon: String
+    let accent: Color
+    var size: CGFloat = 72
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: [accent.opacity(0.32), accent.opacity(0.10)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .frame(width: size, height: size)
+            Circle()
+                .strokeBorder(Color.white.opacity(0.24), lineWidth: 1.2)
+                .frame(width: size, height: size)
+            Image(systemName: icon)
+                .font(.system(size: size * 0.38, weight: .semibold))
+                .foregroundStyle(.white)
+        }
+        .fixedSize()
+    }
+}
+
+// MARK: - Frosted Glass Tokenized Card
 
 struct DSTokenCard<Content: View>: View {
     var padding: CGFloat = DS.Space.lg
@@ -98,29 +316,24 @@ struct DSTokenCard<Content: View>: View {
                         RoundedRectangle(cornerRadius: DS.Radius.lg, style: .continuous)
                             .fill(
                                 RadialGradient(
-                                    colors: [glow.opacity(0.14), glow.opacity(0.03), .clear],
+                                    colors: [glow.opacity(0.18), glow.opacity(0.03), .clear],
                                     center: .topLeading,
-                                    startRadius: 10,
+                                    startRadius: 8,
                                     endRadius: 340
                                 )
                             )
                     }
                 }
             }
+            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.lg, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: DS.Radius.lg, style: .continuous)
                     .strokeBorder(
-                        interactive && isHovering
-                            ? (accentGlow.map { DS.Surface.borderAccent($0, opacity: 0.42) } ?? DS.Surface.borderMedium)
-                            : (accentGlow.map { DS.Surface.borderAccent($0, opacity: 0.20) } ?? DS.Surface.borderSubtle),
+                        interactive && isHovering ? DS.Surface.borderBright : DS.Surface.borderSubtle,
                         lineWidth: 1
                     )
             )
-            .shadow(
-                color: Color.black.opacity(interactive && isHovering ? 0.10 : 0.04),
-                radius: interactive && isHovering ? 12 : 6,
-                y: interactive && isHovering ? 4 : 2
-            )
+            .shadow(color: Color.black.opacity(interactive && isHovering ? 0.22 : 0.12), radius: 14, y: 6)
             .animation(DS.Motion.hover, value: isHovering)
             .onHover { hovering in
                 if interactive { isHovering = hovering }
@@ -128,7 +341,7 @@ struct DSTokenCard<Content: View>: View {
     }
 }
 
-// MARK: - Consistent Section Header & Step Flow Ribbon
+// MARK: - Page Header & Flow Ribbon
 
 struct DSPageHeader<Trailing: View>: View {
     let title: String
@@ -155,20 +368,14 @@ struct DSPageHeader<Trailing: View>: View {
         HStack(spacing: DS.Space.md) {
             ZStack {
                 RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [accent.opacity(0.24), accent.opacity(0.10)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(Color.white.opacity(0.14))
                     .frame(width: DS.Size.iconBadgeLG, height: DS.Size.iconBadgeLG)
                 RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                    .strokeBorder(accent.opacity(0.28), lineWidth: 1)
+                    .strokeBorder(Color.white.opacity(0.24), lineWidth: 1)
                     .frame(width: DS.Size.iconBadgeLG, height: DS.Size.iconBadgeLG)
                 Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(accent)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -196,7 +403,7 @@ struct DSFlowStepRibbon: View {
     }
 
     let steps: [Step]
-    let currentStep: Int // 0-based
+    let currentStep: Int
     let accent: Color
 
     var body: some View {
@@ -210,15 +417,9 @@ struct DSFlowStepRibbon: View {
                         Circle()
                             .fill(isDone ? DS.Colors.success : (isActive ? accent : DS.Surface.track))
                             .frame(width: 22, height: 22)
-                        if isDone {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
-                        } else {
-                            Image(systemName: step.icon)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(isActive ? .white : DS.Colors.textSecondary)
-                        }
+                        Image(systemName: isDone ? "checkmark" : step.icon)
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
                     }
 
                     Text(step.title)
@@ -228,7 +429,7 @@ struct DSFlowStepRibbon: View {
 
                 if idx < steps.count - 1 {
                     Rectangle()
-                        .fill(idx < currentStep ? DS.Colors.success.opacity(0.6) : DS.Surface.borderSubtle)
+                        .fill(idx < currentStep ? DS.Colors.success.opacity(0.65) : DS.Surface.borderSubtle)
                         .frame(height: 1.5)
                         .frame(maxWidth: .infinity)
                 }
@@ -236,18 +437,12 @@ struct DSFlowStepRibbon: View {
         }
         .padding(.horizontal, DS.Space.md)
         .padding(.vertical, DS.Space.sm)
-        .background(
-            RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                .fill(DS.Surface.card)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                .strokeBorder(DS.Surface.borderSubtle, lineWidth: 1)
-        )
+        .background(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous).fill(DS.Surface.card))
+        .overlay(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous).strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
     }
 }
 
-// MARK: - Buttons & Pills
+// MARK: - Glass Buttons & Pills
 
 struct DSPrimaryButtonStyle: ButtonStyle {
     let tint: Color
@@ -257,25 +452,21 @@ struct DSPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(compact ? DS.Font.captionStrong : DS.Font.bodyStrong)
             .foregroundStyle(.white)
-            .padding(.horizontal, compact ? DS.Space.sm : DS.Space.lg)
+            .padding(.horizontal, compact ? DS.Space.sm + 2 : DS.Space.lg)
             .padding(.vertical, compact ? DS.Space.xs : 10)
             .background(
-                RoundedRectangle(cornerRadius: DS.Radius.sm, style: .continuous)
+                Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [tint, tint.opacity(0.84)],
+                            colors: [tint, tint.opacity(0.80)],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
-                    .shadow(color: tint.opacity(0.32), radius: 8, y: 3)
+                    .shadow(color: tint.opacity(0.42), radius: 10, y: 4)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: DS.Radius.sm, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.75)
-            )
-            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             .animation(DS.Motion.hover, value: configuration.isPressed)
     }
 }
@@ -286,18 +477,12 @@ struct DSSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(compact ? DS.Font.captionStrong : DS.Font.bodyStrong)
-            .foregroundStyle(DS.Colors.textPrimary)
-            .padding(.horizontal, compact ? DS.Space.sm : DS.Space.md)
+            .foregroundStyle(.white)
+            .padding(.horizontal, compact ? DS.Space.sm + 2 : DS.Space.md)
             .padding(.vertical, compact ? DS.Space.xs : 9)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.sm, style: .continuous)
-                    .fill(DS.Surface.cardElevated)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: DS.Radius.sm, style: .continuous)
-                    .strokeBorder(DS.Surface.borderMedium, lineWidth: 1)
-            )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+            .background(Capsule().fill(Color.white.opacity(configuration.isPressed ? 0.22 : 0.14)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
             .animation(DS.Motion.hover, value: configuration.isPressed)
     }
 }
@@ -316,24 +501,24 @@ struct DSStatusPill: View {
             Text(text)
                 .font(DS.Font.micro)
         }
-        .padding(.horizontal, DS.Space.xs + 1)
+        .padding(.horizontal, DS.Space.xs + 2)
         .padding(.vertical, DS.Space.xxs)
-        .background(color.opacity(0.14), in: Capsule())
-        .overlay(Capsule().strokeBorder(color.opacity(0.22), lineWidth: 0.75))
-        .foregroundStyle(color)
+        .background(color.opacity(0.22), in: Capsule())
+        .overlay(Capsule().strokeBorder(color.opacity(0.40), lineWidth: 0.75))
+        .foregroundStyle(.white)
     }
 }
 
-// MARK: - Visual Gauges & Radar Scan Pulse
+// MARK: - Luminous Ring Gauge & Clipped Radar Pulse
 
 struct DSVisualRingGauge: View {
     let progress: Double
     let color: Color
     var secondaryColor: Color? = nil
-    var lineWidth: CGFloat = 12
+    var lineWidth: CGFloat = 11
     let valueText: String
     let labelText: String
-    var size: CGFloat = 126
+    var size: CGFloat = 122
 
     var body: some View {
         let clamped = max(0.02, min(1.0, progress))
@@ -341,8 +526,8 @@ struct DSVisualRingGauge: View {
 
         ZStack {
             Circle()
-                .fill(color.opacity(0.06))
-                .padding(lineWidth * 0.6)
+                .fill(Color.white.opacity(0.05))
+                .padding(lineWidth * 0.5)
 
             Circle()
                 .stroke(DS.Surface.track, lineWidth: lineWidth)
@@ -351,7 +536,7 @@ struct DSVisualRingGauge: View {
                 .trim(from: 0, to: clamped)
                 .stroke(
                     AngularGradient(
-                        colors: [color.opacity(0.75), endColor, color],
+                        colors: [color.opacity(0.8), endColor, color],
                         center: .center,
                         startAngle: .degrees(0),
                         endAngle: .degrees(360 * clamped)
@@ -359,20 +544,21 @@ struct DSVisualRingGauge: View {
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .shadow(color: color.opacity(0.35), radius: 6)
+                .shadow(color: color.opacity(0.45), radius: 8)
                 .animation(DS.Motion.gauge, value: clamped)
 
             VStack(spacing: 2) {
                 Text(valueText)
-                    .font(.system(size: size * 0.26, weight: .bold, design: .rounded))
+                    .font(.system(size: size * 0.25, weight: .bold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(DS.Colors.textPrimary)
+                    .foregroundStyle(.white)
                 Text(labelText)
                     .font(DS.Font.captionStrong)
                     .foregroundStyle(color)
             }
         }
         .frame(width: size, height: size)
+        .fixedSize()
     }
 }
 
@@ -381,7 +567,7 @@ struct DSScanRadarPulse: View {
     let icon: String
     let title: String
     let subtitle: String
-    var mascotPose: MolerMascotPose? = .sweeping
+    var mascotPose: MolerMascotPose? = nil
     @State private var pulse = false
 
     var body: some View {
@@ -389,11 +575,11 @@ struct DSScanRadarPulse: View {
             ZStack {
                 ForEach(0..<3, id: \.self) { ring in
                     Circle()
-                        .stroke(accent.opacity(pulse ? 0.0 : 0.38), lineWidth: 2)
-                        .frame(width: 84 + CGFloat(ring) * 32, height: 84 + CGFloat(ring) * 32)
-                        .scaleEffect(pulse ? 1.42 : 0.88)
+                        .stroke(Color.white.opacity(pulse ? 0.0 : 0.35), lineWidth: 1.5)
+                        .frame(width: 96 + CGFloat(ring) * 30, height: 96 + CGFloat(ring) * 30)
+                        .scaleEffect(pulse ? 1.25 : 0.88)
                         .animation(
-                            .easeOut(duration: 1.8)
+                            .easeOut(duration: 1.9)
                                 .repeatForever(autoreverses: false)
                                 .delay(Double(ring) * 0.45),
                             value: pulse
@@ -401,38 +587,27 @@ struct DSScanRadarPulse: View {
                 }
 
                 if let pose = mascotPose {
-                    DSMolerMascotView(pose: pose, size: 88, accent: accent, animated: true)
+                    DSMolerHeroArtwork(pose: pose, size: 120, glowColor: accent)
                 } else {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [accent, accent.opacity(0.72)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 64, height: 64)
-                        .shadow(color: accent.opacity(0.40), radius: 14, y: 4)
-
-                    Image(systemName: icon)
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(.white)
+                    DSGlassHeroEmblem(icon: icon, accentTop: accent, accentBottom: accent.opacity(0.65), size: 108)
                 }
             }
-            .frame(width: 158, height: 158)
+            .frame(width: 210, height: 210)
+            .clipped()
 
-            VStack(spacing: DS.Space.xxs) {
+            VStack(spacing: DS.Space.xs) {
                 Text(title)
-                    .font(DS.Font.sectionTitle)
+                    .font(DS.Font.pageTitle)
+                    .foregroundStyle(.white)
                 Text(subtitle)
-                    .font(DS.Font.caption)
+                    .font(DS.Font.body)
                     .foregroundStyle(DS.Colors.textSecondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 420)
+                    .frame(maxWidth: 440)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, DS.Space.lg)
+        .padding(.vertical, DS.Space.xl)
         .onAppear { pulse = true }
     }
 }
@@ -471,7 +646,7 @@ struct DSDonutChartView: View {
                     Circle()
                         .trim(from: item.start, to: max(item.start + 0.004, item.end - 0.006))
                         .stroke(
-                            item.slice.color.opacity(dimmed ? 0.30 : 1.0),
+                            item.slice.color.opacity(dimmed ? 0.28 : 1.0),
                             style: StrokeStyle(lineWidth: isHighlighted ? 25 : 20, lineCap: .butt)
                         )
                         .rotationEffect(.degrees(-90))
@@ -494,6 +669,7 @@ struct DSDonutChartView: View {
                         Text(centerTitle)
                             .font(DS.Font.metricMedium)
                             .monospacedDigit()
+                            .foregroundStyle(.white)
                         Text(centerSubtitle)
                             .font(DS.Font.caption)
                             .foregroundStyle(DS.Colors.textSecondary)
@@ -501,8 +677,8 @@ struct DSDonutChartView: View {
                 }
             }
             .frame(width: 158, height: 158)
+            .fixedSize()
 
-            // Interactive visual legend
             VStack(alignment: .leading, spacing: DS.Space.xs) {
                 ForEach(slices.prefix(7)) { slice in
                     let pct = (slice.value / total) * 100
@@ -519,22 +695,22 @@ struct DSDonutChartView: View {
                                 .frame(width: 10, height: 10)
                             Text(slice.label)
                                 .font(isSelected ? DS.Font.captionStrong : DS.Font.caption)
-                                .foregroundStyle(DS.Colors.textPrimary)
+                                .foregroundStyle(.white)
                                 .lineLimit(1)
                             Spacer(minLength: DS.Space.sm)
                             Text(slice.valueText)
                                 .font(DS.Font.captionStrong.monospacedDigit())
-                                .foregroundStyle(DS.Colors.textPrimary)
+                                .foregroundStyle(.white)
                             Text(String(format: "%.0f%%", pct))
                                 .font(DS.Font.micro.monospacedDigit())
                                 .foregroundStyle(DS.Colors.textSecondary)
-                                .frame(width: 32, alignment: .trailing)
+                                .frame(width: 34, alignment: .trailing)
                         }
                         .padding(.horizontal, DS.Space.xs)
                         .padding(.vertical, DS.Space.xxs)
                         .background(
                             RoundedRectangle(cornerRadius: DS.Radius.xs, style: .continuous)
-                                .fill(isSelected ? slice.color.opacity(0.14) : (hoveredID == slice.id ? DS.Surface.hoverFill : .clear))
+                                .fill(isSelected ? slice.color.opacity(0.24) : (hoveredID == slice.id ? DS.Surface.hoverFill : .clear))
                         )
                     }
                     .buttonStyle(.plain)
@@ -558,7 +734,7 @@ struct DSDonutChartView: View {
     }
 }
 
-// MARK: - Segmented Visual Storage Bar
+// MARK: - Segmented Storage Bar
 
 struct DSSegmentedBarItem: Identifiable {
     let id: String
@@ -598,12 +774,9 @@ struct DSSegmentedStorageBar: View {
             }
             .frame(height: height)
             .padding(3)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.xs + 2, style: .continuous)
-                    .fill(DS.Surface.track)
-            )
+            .background(RoundedRectangle(cornerRadius: DS.Radius.xs + 2, style: .continuous).fill(DS.Surface.track))
+            .clipShape(RoundedRectangle(cornerRadius: DS.Radius.xs + 2, style: .continuous))
 
-            // Compact inline legend
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: DS.Space.md) {
                     ForEach(items) { item in
@@ -613,7 +786,7 @@ struct DSSegmentedStorageBar: View {
                                 .frame(width: 8, height: 8)
                             Text(item.label)
                                 .font(DS.Font.captionStrong)
-                                .foregroundStyle(DS.Colors.textPrimary)
+                                .foregroundStyle(.white)
                             Text(item.valueText)
                                 .font(DS.Font.caption.monospacedDigit())
                                 .foregroundStyle(DS.Colors.textSecondary)
@@ -641,13 +814,12 @@ struct DSLiveAreaChart: View {
             let safeMax = max(maxValue, maxPrimary, maxSecondary, 0.001)
 
             ZStack {
-                // Subtle horizontal reference gridlines
                 VStack {
-                    Divider().opacity(0.35)
+                    Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.75)
                     Spacer()
-                    Divider().opacity(0.25)
+                    Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.75)
                     Spacer()
-                    Divider().opacity(0.35)
+                    Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.75)
                 }
 
                 drawSeries(values: values, safeMax: safeMax, size: geo.size, color: color)
@@ -680,7 +852,7 @@ struct DSLiveAreaChart: View {
                 }
                 .fill(
                     LinearGradient(
-                        colors: [color.opacity(0.30), color.opacity(0.02)],
+                        colors: [color.opacity(0.36), color.opacity(0.02)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
@@ -703,7 +875,7 @@ struct DSLiveAreaChart: View {
     }
 }
 
-// MARK: - True 2D Interactive Visual Treemap (for Space Lens)
+// MARK: - Interactive 2D Visual Treemap
 
 struct DSTreemapItem: Identifiable {
     let id: String
@@ -745,8 +917,8 @@ struct DSVisualTreemapView: View {
                                     .fill(
                                         LinearGradient(
                                             colors: [
-                                                tile.item.color.opacity(isHovering ? 0.96 : 0.82),
-                                                tile.item.color.opacity(isHovering ? 0.78 : 0.62)
+                                                tile.item.color.opacity(isHovering ? 0.96 : 0.78),
+                                                tile.item.color.opacity(isHovering ? 0.74 : 0.56)
                                             ],
                                             startPoint: .topLeading,
                                             endPoint: .bottomTrailing
@@ -754,7 +926,7 @@ struct DSVisualTreemapView: View {
                                     )
                                     .overlay(
                                         RoundedRectangle(cornerRadius: DS.Radius.sm, style: .continuous)
-                                            .strokeBorder(Color.white.opacity(isHovering ? 0.65 : 0.20), lineWidth: isHovering ? 1.5 : 0.8)
+                                            .strokeBorder(Color.white.opacity(isHovering ? 0.75 : 0.25), lineWidth: isHovering ? 1.5 : 0.8)
                                     )
 
                                 if insetRect.width > 64 && insetRect.height > 44 {
@@ -770,7 +942,7 @@ struct DSVisualTreemapView: View {
 
                                         Text(DS.Format.bytes(tile.item.sizeBytes))
                                             .font(DS.Font.micro.monospacedDigit())
-                                            .foregroundStyle(.white.opacity(0.88))
+                                            .foregroundStyle(.white.opacity(0.90))
 
                                         if insetRect.width > 120 && insetRect.height > 78 && tile.item.isDir {
                                             Spacer()
@@ -779,7 +951,7 @@ struct DSVisualTreemapView: View {
                                                 Image(systemName: "arrow.right")
                                             }
                                             .font(.system(size: 9.5, weight: .semibold))
-                                            .foregroundStyle(.white.opacity(0.75))
+                                            .foregroundStyle(.white.opacity(0.78))
                                         }
                                     }
                                     .padding(DS.Space.xs + 1)
@@ -797,9 +969,9 @@ struct DSVisualTreemapView: View {
                 }
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous))
     }
 
-    /// Recursive binary-slice treemap that produces balanced, clean visual proportions.
     private func computeTreemapLayout(items: [DSTreemapItem], bounds: CGRect) -> [TreemapTileLayout] {
         guard !items.isEmpty, bounds.width > 4, bounds.height > 4 else { return [] }
         if items.count == 1 {
@@ -809,7 +981,6 @@ struct DSVisualTreemapView: View {
         let total = items.reduce(Int64(0)) { $0 + $1.sizeBytes }
         guard total > 0 else { return [] }
 
-        // Split items into two balanced halves by cumulative weight
         var acc: Int64 = 0
         var splitIndex = 1
         let half = total / 2

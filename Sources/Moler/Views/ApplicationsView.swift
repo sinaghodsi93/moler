@@ -234,6 +234,7 @@ struct ApplicationsView: View {
                         }
                     }
                     .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                 }
 
                 if !checkedAppIDs.isEmpty {
@@ -281,12 +282,7 @@ struct ApplicationsView: View {
                     } else {
                         DSTokenCard(padding: DS.Space.xxl, accentGlow: NavigationSection.applications.accentColor) {
                             VStack(spacing: DS.Space.sm) {
-                                DSMolerMascotView(
-                                    pose: .peeking,
-                                    size: 108,
-                                    accent: NavigationSection.applications.accentColor,
-                                    animated: true
-                                )
+                                DSVisualMedallion(icon: "square.stack.3d.up.fill", accent: NavigationSection.applications.accentColor, size: 78)
                                 Text("Click Any App to Inspect Leftovers")
                                     .font(DS.Font.sectionTitle)
                                 Text("Mole automatically traces every cache, preference plist, Application Support directory, sandbox container, and LaunchAgent before removing anything.")
@@ -518,7 +514,7 @@ struct ApplicationsView: View {
                 } else if state.slimCandidates.isEmpty {
                     DSTokenCard(padding: DS.Space.xl) {
                         VStack(spacing: DS.Space.sm) {
-                            DSMolerMascotView(pose: .peeking, size: 96, accent: DS.Colors.success)
+                            DSVisualMedallion(icon: "checkmark.seal.fill", accent: DS.Colors.success, size: 74)
                             Text("All Scanned Apps Are Native Apple Silicon")
                                 .font(DS.Font.sectionTitle)
                             Text("Click Scan Universal Apps above to check /Applications for removable x86_64 code.")

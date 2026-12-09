@@ -108,7 +108,8 @@ struct MenuBarMonitorView: View {
             .foregroundStyle(DS.Colors.textSecondary)
         }
         .padding(DS.Space.md)
-        .frame(width: 280)
+        .frame(width: 284)
+        .background(DSAtmosphericCanvas(section: state.selectedSection))
     }
 
     private func menuActionRow(title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {

@@ -174,7 +174,17 @@ struct MolerApp: App {
             }
         }
 
-        MenuBarExtra(isInserted: $prefs.showMenuBarExtra) {
+        // MenuBarExtra writes isInserted back on every scene update. Without an
+        // equality guard each write invalidates observation -> body re-runs ->
+        // writes again, spinning the main thread forever (hang on launch).
+        MenuBarExtra(isInserted: Binding(
+            get: { prefs.showMenuBarExtra },
+            set: { newValue in
+                if prefs.showMenuBarExtra != newValue {
+                    prefs.showMenuBarExtra = newValue
+                }
+            }
+        )) {
             MenuBarMonitorView()
                 .environment(appState)
                 .preferredColorScheme(.dark)

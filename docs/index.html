@@ -86,14 +86,26 @@
 
         <div class="hero-stage-wrap">
           <div class="stage-frame" id="hero-stage">
-            <canvas id="hero-canvas" aria-label="Interactive 3D Moler character sweeping cache particles inside an anodized Mac drive ring"></canvas>
-            <img
-              src="assets/moler-sweep.webp"
-              alt="Moler 3D mascot sweeping a Mac drive ring"
-              class="stage-fallback"
-              id="hero-fallback"
-              hidden
-            />
+            <div class="hero-media-stack" id="hero-tilt">
+              <img
+                src="assets/hero-clutter.webp"
+                alt="Moler 3D mascot inside an anodized Mac drive portal surrounded by orbiting cache cubes"
+                class="hero-img hero-img--clutter"
+                width="1120"
+                height="1120"
+                loading="eager"
+                fetchpriority="high"
+              />
+              <img
+                src="assets/hero-clean.webp"
+                alt="Moler 3D mascot celebrating cleanly after sweeping all orbiting cache clutter away"
+                class="hero-img hero-img--clean"
+                width="1120"
+                height="1120"
+                loading="eager"
+              />
+              <div class="sweep-ring" id="sweep-ring" aria-hidden="true"></div>
+            </div>
 
             <div class="stage-hud">
               <div class="stage-readout">
@@ -101,11 +113,11 @@
                 <span id="sweep-status">9.61 GB cache clutter orbiting</span>
               </div>
               <button type="button" class="stage-trigger" id="sweep-trigger">
-                Sweep cache in 3D
+                Sweep cache
               </button>
             </div>
           </div>
-          <p class="stage-hint">Drag horizontally to spin 360° (inspect front, side &amp; back), or press Sweep cache in 3D.</p>
+          <p class="stage-hint">Press Sweep cache to watch Moler clear the orbiting clutter.</p>
         </div>
       </div>
     </section>
@@ -217,12 +229,104 @@
       </div>
     </section>
 
-    <!-- EDITORIAL BAND 2: INTERACTIVE 3D SPACE LENS TREEMAP (THREE.JS + PEEKING MASCOT) -->
+    <!-- EDITORIAL BAND 2: INTERACTIVE SPACE LENS STORAGE PLATTER -->
     <section class="section editorial-band" id="space-lens">
       <div class="shell split-band split-band--reverse">
         <div class="treemap-stage-wrap">
           <div class="treemap-frame" id="spacelens-stage">
-            <canvas id="spacelens-canvas" aria-label="Interactive 3D Space Lens folder map"></canvas>
+            <div class="platter-stage" role="group" aria-label="Interactive Space Lens storage blocks">
+              <img
+                src="assets/spacelens-platter.webp"
+                alt="Brushed aluminum Mac storage platter topped with six glowing frosted-glass 3D storage blocks"
+                width="1200"
+                height="900"
+                loading="lazy"
+              />
+              <button
+                type="button"
+                class="block-pin is-active"
+                style="left: 42.8%; top: 32.5%; --pin-color: #22e5c7;"
+                data-name="Applications"
+                data-path="/Applications"
+                data-size="38.4 GB"
+                data-color="#22e5c7"
+                aria-label="Applications — 38.4 GB"
+                aria-pressed="true"
+              >
+                <span class="block-pin-core"></span>
+                <span class="block-pin-tag">Applications</span>
+              </button>
+              <button
+                type="button"
+                class="block-pin"
+                style="left: 57.2%; top: 33.5%; --pin-color: #29b8fa;"
+                data-name="Developer"
+                data-path="~/Library/Developer"
+                data-size="24.1 GB"
+                data-color="#29b8fa"
+                aria-label="Developer — 24.1 GB"
+                aria-pressed="false"
+              >
+                <span class="block-pin-core"></span>
+                <span class="block-pin-tag">Developer</span>
+              </button>
+              <button
+                type="button"
+                class="block-pin"
+                style="left: 33.8%; top: 45.5%; --pin-color: #fa6b70;"
+                data-name="Downloads"
+                data-path="~/Downloads"
+                data-size="11.8 GB"
+                data-color="#fa6b70"
+                aria-label="Downloads — 11.8 GB"
+                aria-pressed="false"
+              >
+                <span class="block-pin-core"></span>
+                <span class="block-pin-tag">Downloads</span>
+              </button>
+              <button
+                type="button"
+                class="block-pin"
+                style="left: 65.8%; top: 46.2%; --pin-color: #ffb33d;"
+                data-name="System Caches"
+                data-path="~/Library/Caches"
+                data-size="9.6 GB"
+                data-color="#ffb33d"
+                aria-label="System Caches — 9.6 GB"
+                aria-pressed="false"
+              >
+                <span class="block-pin-core"></span>
+                <span class="block-pin-tag">Caches</span>
+              </button>
+              <button
+                type="button"
+                class="block-pin"
+                style="left: 42.8%; top: 55.2%; --pin-color: #8f94ff;"
+                data-name="Docker &amp; Builds"
+                data-path="~/Projects/node_modules"
+                data-size="6.2 GB"
+                data-color="#8f94ff"
+                aria-label="Docker and Builds — 6.2 GB"
+                aria-pressed="false"
+              >
+                <span class="block-pin-core"></span>
+                <span class="block-pin-tag">Builds</span>
+              </button>
+              <button
+                type="button"
+                class="block-pin"
+                style="left: 56.8%; top: 57.5%; --pin-color: #33d997;"
+                data-name="Mail &amp; Archives"
+                data-path="~/Library/Mail"
+                data-size="4.4 GB"
+                data-color="#33d997"
+                aria-label="Mail and Archives — 4.4 GB"
+                aria-pressed="false"
+              >
+                <span class="block-pin-core"></span>
+                <span class="block-pin-tag">Mail</span>
+              </button>
+            </div>
             <div class="treemap-inspector" id="treemap-inspector">
               <div class="inspector-left">
                 <span class="inspector-swatch" id="treemap-swatch"></span>
@@ -234,7 +338,7 @@
               <div class="inspector-size" id="treemap-size">38.4 GB</div>
             </div>
           </div>
-          <p class="stage-hint">Hover or tap any 3D block to inspect how Moler maps storage visually.</p>
+          <p class="stage-hint">Hover or tap any glowing block to inspect how Moler maps storage visually.</p>
         </div>
 
         <div class="band-copy">
@@ -363,7 +467,6 @@
     </div>
   </footer>
 
-  <script type="module" src="scene-3d.js"></script>
   <script src="app.js" defer></script>
 </body>
 </html>

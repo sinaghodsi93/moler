@@ -64,6 +64,77 @@
     btn.addEventListener("click", () => selectScreen(btn.dataset.screen));
   });
 
+  // Hero interactive Sweep Cache reveal + subtle pointer tilt
+  const heroStage = document.getElementById("hero-stage");
+  const heroTilt = document.getElementById("hero-tilt");
+  const sweepBtn = document.getElementById("sweep-trigger");
+  const sweepStatus = document.getElementById("sweep-status");
+  const sweepDot = document.getElementById("sweep-dot");
+  const sweepRing = document.getElementById("sweep-ring");
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (heroStage && sweepBtn) {
+    let cleaned = false;
+
+    function toggleSweep() {
+      cleaned = !cleaned;
+      heroStage.classList.toggle("is-clean", cleaned);
+      if (sweepDot) sweepDot.classList.toggle("is-clean", cleaned);
+      if (sweepStatus) {
+        sweepStatus.textContent = cleaned
+          ? "0 B clutter — Mac drive swept clean"
+          : "9.61 GB cache clutter orbiting";
+      }
+      sweepBtn.textContent = cleaned ? "Scatter clutter" : "Sweep cache";
+
+      if (cleaned && sweepRing && !reducedMotion) {
+        sweepRing.classList.remove("is-pulsing");
+        void sweepRing.offsetWidth;
+        sweepRing.classList.add("is-pulsing");
+      }
+    }
+
+    sweepBtn.addEventListener("click", toggleSweep);
+
+    if (heroTilt && !reducedMotion) {
+      heroStage.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const rect = heroStage.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+        heroTilt.style.transform = `rotateY(${(nx * 3.2).toFixed(2)}deg) rotateX(${(-ny * 3.2).toFixed(2)}deg) scale(1.015)`;
+      });
+      heroStage.addEventListener("pointerleave", () => {
+        heroTilt.style.transform = "";
+      });
+    }
+  }
+
+  // Space Lens interactive storage block pins
+  const pins = Array.from(document.querySelectorAll(".block-pin"));
+  const tmName = document.getElementById("treemap-name");
+  const tmPath = document.getElementById("treemap-path");
+  const tmSize = document.getElementById("treemap-size");
+  const tmSwatch = document.getElementById("treemap-swatch");
+
+  function selectPin(pin) {
+    pins.forEach((p) => {
+      const active = p === pin;
+      p.classList.toggle("is-active", active);
+      p.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (tmName) tmName.textContent = pin.dataset.name || "";
+    if (tmPath) tmPath.textContent = pin.dataset.path || "";
+    if (tmSize) tmSize.textContent = pin.dataset.size || "";
+    if (tmSwatch && pin.dataset.color) tmSwatch.style.background = pin.dataset.color;
+  }
+
+  pins.forEach((pin) => {
+    pin.addEventListener("mouseenter", () => selectPin(pin));
+    pin.addEventListener("focus", () => selectPin(pin));
+    pin.addEventListener("click", () => selectPin(pin));
+  });
+
   async function syncGitHubMetadata() {
     try {
       const [relRes, repoRes] = await Promise.all([

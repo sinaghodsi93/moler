@@ -46,7 +46,7 @@
 # 1. Build Universal Moler.app (arm64 + x86_64) into ./build/Moler.app
 ./Scripts/build-app.sh
 
-# 2. Package drag-to-install Universal DMG into ~/Downloads/Moler-1.0.0-universal.dmg
+# 2. Package drag-to-install Universal DMG into ~/Downloads/Moler-1.0.1-universal.dmg
 ./Scripts/package-dmg.sh
 
 # 3. Install Moler.app into /Applications and register with LaunchServices

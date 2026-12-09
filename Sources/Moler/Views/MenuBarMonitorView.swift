@@ -157,11 +157,16 @@ struct MenuBarMonitorView: View {
 
     private func openMainWindow(section: NavigationSection) {
         state.selectedSection = section
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        if let existing = NSApplication.shared.windows.first(where: { $0.identifier?.rawValue == "main" || $0.title == "Moler" }) {
-            existing.makeKeyAndOrderFront(nil)
+        if let delegate = MolerAppDelegate.shared {
+            delegate.showMainWindow()
         } else {
-            openWindow(id: "main")
+            NSApplication.shared.setActivationPolicy(.regular)
+            NSApplication.shared.activate(ignoringOtherApps: true)
+            if let existing = NSApplication.shared.windows.first(where: { $0.canBecomeMain }) {
+                existing.makeKeyAndOrderFront(nil)
+            } else {
+                openWindow(id: "main")
+            }
         }
     }
 }

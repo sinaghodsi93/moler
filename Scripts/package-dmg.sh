@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BUNDLE="$ROOT_DIR/build/Moler.app"
 DMG_STAGING="$ROOT_DIR/build/dmg-staging"
-DMG_OUTPUT="$HOME/Downloads/Moler-1.0.0-universal.dmg"
+DMG_OUTPUT="$HOME/Downloads/Moler-1.0.1-universal.dmg"
 VOLUME_NAME="Install Moler"
 
 if [[ ! -d "$APP_BUNDLE" ]]; then
@@ -12,7 +12,7 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
 fi
 
 echo "==> Preparing Universal DMG staging directory..."
-rm -rf "$DMG_STAGING" "$DMG_OUTPUT" "$HOME/Downloads/Mole-1.0.0-arm64.dmg"
+rm -rf "$DMG_STAGING" "$DMG_OUTPUT" "$HOME/Downloads/Mole-1.0.0-arm64.dmg" "$HOME/Downloads/Moler-1.0.0-universal.dmg"
 mkdir -p "$DMG_STAGING"
 
 cp -R "$APP_BUNDLE" "$DMG_STAGING/Moler.app"

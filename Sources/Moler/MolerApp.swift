@@ -2,9 +2,11 @@ import SwiftUI
 import AppKit
 
 final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    static weak var shared: MolerAppDelegate?
     private weak var mainWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.shared = self
         if let idx = CommandLine.arguments.firstIndex(of: "--render-screenshots"),
            idx + 1 < CommandLine.arguments.count {
             let outDir = CommandLine.arguments[idx + 1]
@@ -46,9 +48,21 @@ final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
             : UserDefaults.standard.bool(forKey: "moler.showMenuBarExtra")
         if keepRunning && showMenuBar {
             sender.orderOut(nil)
+            // Remove from Dock while keeping Menu Bar monitor active
+            NSApp.setActivationPolicy(.accessory)
             return false
         }
         return true
+    }
+
+    @MainActor
+    func showMainWindow() {
+        NSApp.setActivationPolicy(.regular)
+        if let win = mainWindow ?? NSApp.windows.first(where: { $0.canBecomeMain }) {
+            mainWindow = win
+            win.makeKeyAndOrderFront(nil)
+        }
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func configureWindows() {
@@ -63,15 +77,9 @@ final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if let win = mainWindow {
-            win.makeKeyAndOrderFront(self)
-        } else if !flag {
-            for window in sender.windows where window.canBecomeMain {
-                window.makeKeyAndOrderFront(self)
-                break
-            }
+        Task { @MainActor in
+            showMainWindow()
         }
-        sender.activate(ignoringOtherApps: true)
         return true
     }
 

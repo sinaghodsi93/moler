@@ -70,7 +70,7 @@ struct SettingsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Keep Running in Menu Bar When Window Closes")
                                         .font(DS.Font.bodyStrong)
-                                    Text("Closing the window (⌘W / Red button) hides it while Moler stays active in the menu bar. Use ⌘Q or Quit Moler to exit completely.")
+                                    Text("Closing the window (⌘W / Red button) hides Moler from the Dock while keeping it active in the menu bar. Use ⌘Q or Quit Moler to exit completely.")
                                         .font(DS.Font.caption)
                                         .foregroundStyle(DS.Colors.textSecondary)
                                 }

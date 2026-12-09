@@ -19,43 +19,12 @@ struct SmartCareView: View {
 
     private var welcomeHeroStage: some View {
         ZStack {
-            // Top-right "Mac Pulse" live telemetry capsule (CleanMyMac+ signature)
+            // Top-right "Mac Pulse" live telemetry capsule (isolated leaf view so SmartCareView stays idle)
             VStack {
                 HStack {
                     Spacer()
-                    if let snap = state.status {
-                        Button {
-                            withAnimation(DS.Motion.snappy) { state.selectedSection = .systemHealth }
-                        } label: {
-                            HStack(spacing: DS.Space.sm) {
-                                HStack(spacing: 5) {
-                                    Circle()
-                                        .fill(DS.Colors.health(for: snap.healthScore ?? 85))
-                                        .frame(width: 7, height: 7)
-                                    Text("Health \(snap.healthScore ?? 0)")
-                                        .font(DS.Font.captionStrong.monospacedDigit())
-                                }
-                                Rectangle().fill(Color.white.opacity(0.16)).frame(width: 1, height: 12)
-                                if let cpu = snap.cpu?.usage {
-                                    Text(String(format: "CPU %.0f%%", cpu))
-                                        .font(DS.Font.caption.monospacedDigit())
-                                        .foregroundStyle(DS.Colors.textSecondary)
-                                }
-                                if let mem = snap.memory?.usedPercent {
-                                    Text(String(format: "RAM %.0f%%", mem))
-                                        .font(DS.Font.caption.monospacedDigit())
-                                        .foregroundStyle(DS.Colors.textSecondary)
-                                }
-                            }
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, DS.Space.sm + 2)
-                            .padding(.vertical, 7)
-                            .background(Color.white.opacity(0.08), in: Capsule())
-                            .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
+                    SmartCarePulsePill(telemetry: state.telemetry) {
+                        withAnimation(DS.Motion.snappy) { state.selectedSection = .systemHealth }
                     }
                 }
                 .padding(.top, DS.Space.lg)
@@ -180,7 +149,10 @@ struct SmartCareView: View {
                 icon: "sparkles",
                 title: "Scanning your Mac...",
                 subtitle: state.smartScanStep,
-                mascotPose: .sweeping
+                mascotPose: .sweeping,
+                progress: state.smartScanProgress,
+                stageLabels: ["System Junk", "Maintenance", "Clutter"],
+                completedStages: state.smartScanCompletedStages
             )
             Spacer()
         }
@@ -395,6 +367,46 @@ struct SmartCareView: View {
                 }
                 DSSegmentedStorageBar(items: items, totalValue: total)
             }
+        }
+    }
+}
+
+private struct SmartCarePulsePill: View {
+    let telemetry: TelemetryStore
+    let onTap: () -> Void
+
+    var body: some View {
+        if let snap = telemetry.status {
+            Button(action: onTap) {
+                HStack(spacing: DS.Space.sm) {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(DS.Colors.health(for: snap.healthScore ?? 85))
+                            .frame(width: 7, height: 7)
+                        Text("Health \(snap.healthScore ?? 0)")
+                            .font(DS.Font.captionStrong.monospacedDigit())
+                    }
+                    Rectangle().fill(Color.white.opacity(0.16)).frame(width: 1, height: 12)
+                    if let cpu = snap.cpu?.usage {
+                        Text(String(format: "CPU %.0f%%", cpu))
+                            .font(DS.Font.caption.monospacedDigit())
+                            .foregroundStyle(DS.Colors.textSecondary)
+                    }
+                    if let mem = snap.memory?.usedPercent {
+                        Text(String(format: "RAM %.0f%%", mem))
+                            .font(DS.Font.caption.monospacedDigit())
+                            .foregroundStyle(DS.Colors.textSecondary)
+                    }
+                }
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .padding(.horizontal, DS.Space.sm + 2)
+                .padding(.vertical, 7)
+                .background(Color.white.opacity(0.08), in: Capsule())
+                .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
         }
     }
 }

@@ -39,6 +39,7 @@ struct DSAtmosphericCanvas: View {
                 endRadius: 230
             )
         }
+        .drawingGroup(opaque: true)
         .ignoresSafeArea()
         .animation(DS.Motion.smooth, value: section)
     }
@@ -167,8 +168,7 @@ struct DSMolerHeroArtwork: View {
                 .frame(width: size * 1.4, height: size * 1.4)
                 .allowsHitTesting(false)
 
-            if let path = Bundle.main.path(forResource: name, ofType: ext),
-               let img = NSImage(contentsOfFile: path) {
+            if let img = DSAssetCache.shared.bundledImage(named: name, ext: ext, maxPixelDimension: size * 2.0) {
                 if pose == .appIcon {
                     Image(nsImage: img)
                         .resizable()
@@ -339,7 +339,13 @@ struct DSTokenCard<Content: View>: View {
                         lineWidth: 1
                     )
             )
-            .shadow(color: Color.black.opacity(interactive && isHovering ? 0.22 : 0.12), radius: 14, y: 6)
+            .shadow(
+                color: (accentGlow != nil || (interactive && isHovering))
+                    ? Color.black.opacity(interactive && isHovering ? 0.22 : 0.12)
+                    : .clear,
+                radius: (accentGlow != nil || (interactive && isHovering)) ? 12 : 0,
+                y: (accentGlow != nil || (interactive && isHovering)) ? 5 : 0
+            )
             .animation(DS.Motion.hover, value: isHovering)
             .onHover { hovering in
                 if interactive { isHovering = hovering }
@@ -589,7 +595,13 @@ struct DSScanRadarPulse: View {
     let title: String
     let subtitle: String
     var mascotPose: MolerMascotPose? = nil
+    var progress: Double? = nil
+    var stageLabels: [String] = []
+    var completedStages: Int = 0
     @State private var pulse = false
+    @State private var startedAt = Date()
+    @State private var elapsedSeconds: Int = 0
+    @State private var shimmerPhase: CGFloat = -0.35
 
     var body: some View {
         VStack(spacing: DS.Space.lg) {
@@ -624,12 +636,127 @@ struct DSScanRadarPulse: View {
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Colors.textSecondary)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: 440)
+                    .lineLimit(2)
+                    .frame(maxWidth: 460)
+            }
+
+            // Real progress bar + elapsed liveness indicator so users always see active progress
+            VStack(spacing: DS.Space.sm) {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(DS.Surface.track)
+
+                        if let progress {
+                            let clamped = max(0.04, min(1.0, progress))
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [accent, DS.Colors.brandSecondary],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: geo.size.width * CGFloat(clamped))
+                                .animation(.easeInOut(duration: 0.35), value: clamped)
+                        } else {
+                            // Indeterminate sweeping progress capsule for single-phase scans
+                            Capsule()
+                                .fill(
+                                    LinearGradient(
+                                        colors: [accent.opacity(0.2), accent, DS.Colors.brandSecondary, accent.opacity(0.2)],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    )
+                                )
+                                .frame(width: geo.size.width * 0.34)
+                                .offset(x: geo.size.width * shimmerPhase)
+                        }
+                    }
+                    .clipShape(Capsule())
+                }
+                .frame(width: 340, height: 7)
+
+                HStack(spacing: DS.Space.sm) {
+                    if let progress {
+                        Text("\(Int((max(0, min(1, progress)) * 100).rounded()))%")
+                            .font(DS.Font.captionStrong.monospacedDigit())
+                            .foregroundStyle(accent)
+                    } else {
+                        HStack(spacing: 5) {
+                            ProgressView().controlSize(.mini)
+                            Text("Working...")
+                                .font(DS.Font.captionStrong)
+                                .foregroundStyle(accent)
+                        }
+                    }
+
+                    Text("·")
+                        .foregroundStyle(DS.Colors.textMuted)
+
+                    Text(formatElapsed(elapsedSeconds))
+                        .font(DS.Font.caption.monospacedDigit())
+                        .foregroundStyle(DS.Colors.textSecondary)
+                }
+
+                if !stageLabels.isEmpty {
+                    HStack(spacing: DS.Space.xs) {
+                        ForEach(Array(stageLabels.enumerated()), id: \.offset) { idx, label in
+                            let done = idx < completedStages
+                            let active = idx == completedStages
+                            HStack(spacing: 5) {
+                                Image(systemName: done ? "checkmark.circle.fill" : (active ? "circle.dotted" : "circle"))
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(done ? DS.Colors.success : (active ? accent : DS.Colors.textMuted))
+                                Text(label)
+                                    .font(DS.Font.micro)
+                                    .foregroundStyle(done || active ? .white : DS.Colors.textMuted)
+                                    .lineLimit(1)
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                Capsule().fill(
+                                    done ? DS.Colors.success.opacity(0.16)
+                                        : (active ? accent.opacity(0.18) : Color.white.opacity(0.05))
+                                )
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    done ? DS.Colors.success.opacity(0.4)
+                                        : (active ? accent.opacity(0.45) : DS.Surface.borderSubtle),
+                                    lineWidth: 0.75
+                                )
+                            )
+                        }
+                    }
+                }
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, DS.Space.xl)
-        .onAppear { pulse = true }
+        .onAppear {
+            startedAt = Date()
+            elapsedSeconds = 0
+            pulse = true
+            if progress == nil {
+                withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) {
+                    shimmerPhase = 0.66
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                elapsedSeconds = max(0, Int(Date().timeIntervalSince(startedAt)))
+            }
+        }
+    }
+
+    private func formatElapsed(_ secs: Int) -> String {
+        let m = secs / 60
+        let s = secs % 60
+        return String(format: "%d:%02d elapsed", m, s)
     }
 }
 

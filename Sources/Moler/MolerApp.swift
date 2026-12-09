@@ -3,6 +3,7 @@ import AppKit
 
 final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     static weak var shared: MolerAppDelegate?
+    weak var appState: AppState?
     private weak var mainWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -50,9 +51,18 @@ final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
             sender.orderOut(nil)
             // Remove from Dock while keeping Menu Bar monitor active
             NSApp.setActivationPolicy(.accessory)
+            Task { @MainActor [weak self] in
+                self?.appState?.setMainWindowVisible(false)
+            }
             return false
         }
         return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            appState?.stopAllBackgroundWork()
+        }
     }
 
     @MainActor
@@ -60,9 +70,13 @@ final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
         NSApp.setActivationPolicy(.regular)
         if let win = mainWindow ?? NSApp.windows.first(where: { $0.canBecomeMain }) {
             mainWindow = win
+            if win.isMiniaturized {
+                win.deminiaturize(nil)
+            }
             win.makeKeyAndOrderFront(nil)
         }
         NSApp.activate(ignoringOtherApps: true)
+        appState?.setMainWindowVisible(true)
     }
 
     private func configureWindows() {
@@ -92,7 +106,7 @@ final class MolerAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate 
         state.hasFullDiskAccess = MoleService.checkFullDiskAccess()
         state.syncOptimizeSkipState()
         if state.envInfo.isInstalled,
-           let snap = try? await MoleService.fetchStatusSnapshot(binaryPath: state.envInfo.binaryPath) {
+           let snap = try? await MoleService.fetchStatusSnapshot(binaryPath: state.envInfo.binaryPath, libexecPath: state.envInfo.libexecPath) {
             state.status = snap
             let cpu = snap.cpu?.usage ?? 24
             let mem = snap.memory?.usedPercent ?? 68
@@ -162,6 +176,9 @@ struct MolerApp: App {
                 .environment(appState)
                 .preferredColorScheme(.dark)
                 .frame(minWidth: 960, minHeight: 640)
+                .onAppear {
+                    appDelegate.appState = appState
+                }
         }
         .defaultSize(width: 1080, height: 690)
         .windowStyle(.hiddenTitleBar)
@@ -174,9 +191,8 @@ struct MolerApp: App {
             }
         }
 
-        // MenuBarExtra writes isInserted back on every scene update. Without an
-        // equality guard each write invalidates observation -> body re-runs ->
-        // writes again, spinning the main thread forever (hang on launch).
+        // MenuBarExtra writes isInserted back on every scene update (especially on macOS 14).
+        // Guarding equality prevents an observation invalidation loop on launch.
         MenuBarExtra(isInserted: Binding(
             get: { prefs.showMenuBarExtra },
             set: { newValue in
@@ -189,33 +205,41 @@ struct MolerApp: App {
                 .environment(appState)
                 .preferredColorScheme(.dark)
         } label: {
-            menuBarLabel
+            MenuBarLabelView(telemetry: appState.telemetry, preferences: appState.preferences)
         }
         .menuBarExtraStyle(.window)
     }
+}
 
-    @ViewBuilder
-    private var menuBarLabel: some View {
+/// Isolated leaf view for the macOS Menu Bar label so telemetry ticks never re-evaluate MolerApp.body.
+/// Uses Moler's custom template vector silhouette icon instead of a generic SF Symbol.
+private struct MenuBarLabelView: View {
+    let telemetry: TelemetryStore
+    let preferences: UserPreferences
+
+    var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: "sparkles")
-            switch appState.preferences.menuBarMetric {
+            Image(nsImage: MolerMenuBarIcon.templateImage)
+                .renderingMode(.template)
+                .interpolation(.high)
+            switch preferences.menuBarMetric {
             case .diskFree:
-                if let disk = appState.status?.primaryDisk {
+                if let disk = telemetry.status?.primaryDisk {
                     Text(DS.Format.bytes(disk.freeBytes))
                         .monospacedDigit()
                 }
             case .memoryPercent:
-                if let mem = appState.status?.memory?.usedPercent {
+                if let mem = telemetry.status?.memory?.usedPercent {
                     Text(String(format: "%.0f%%", mem))
                         .monospacedDigit()
                 }
             case .cpuPercent:
-                if let cpu = appState.status?.cpu?.usage {
+                if let cpu = telemetry.status?.cpu?.usage {
                     Text(String(format: "%.0f%%", cpu))
                         .monospacedDigit()
                 }
             case .healthScore:
-                if let score = appState.status?.healthScore {
+                if let score = telemetry.status?.healthScore {
                     Text("\(score)")
                         .monospacedDigit()
                 }

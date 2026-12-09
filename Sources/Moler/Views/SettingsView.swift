@@ -60,6 +60,9 @@ struct SettingsView: View {
                             Toggle("", isOn: $prefs.showMenuBarExtra)
                                 .labelsHidden()
                                 .toggleStyle(.switch)
+                                .onChange(of: prefs.showMenuBarExtra) { _, _ in
+                                    state.updateTelemetryMode()
+                                }
                         }
 
                         if prefs.showMenuBarExtra {
@@ -98,6 +101,9 @@ struct SettingsView: View {
                                     }
                                 }
                                 .frame(width: 150)
+                                .onChange(of: prefs.menuBarMetric) { _, _ in
+                                    state.updateTelemetryMode()
+                                }
                             }
                         }
                     }
@@ -349,6 +355,9 @@ struct SettingsView: View {
         .onAppear {
             state.preferences.refreshLaunchAtLoginStatus()
             state.hasFullDiskAccess = MoleService.checkFullDiskAccess()
+        }
+        .task {
+            await state.ensureTouchIDLoaded()
         }
     }
 

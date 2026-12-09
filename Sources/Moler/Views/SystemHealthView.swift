@@ -209,11 +209,30 @@ struct SystemHealthView: View {
 
                         Divider()
 
-                        HStack {
+                        HStack(spacing: DS.Space.sm) {
                             metricBadge(label: "Swap Used", value: DS.Format.bytes(mem.swapUsed ?? 0), color: (mem.swapUsed ?? 0) > 1_000_000_000 ? DS.Colors.warning : DS.Colors.slate)
                             Spacer()
-                            DSLiveAreaChart(values: state.memoryHistory, maxValue: 100, color: DS.Colors.brandPrimary)
-                                .frame(width: 140, height: 34)
+                            Button {
+                                Task { await state.freeUpRAM() }
+                            } label: {
+                                if state.isFreeingRAM {
+                                    HStack(spacing: 5) {
+                                        ProgressView().controlSize(.mini)
+                                        Text("Freeing RAM...")
+                                    }
+                                } else {
+                                    Label("Free Up RAM", systemImage: "bolt.circle.fill")
+                                }
+                            }
+                            .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary, compact: true))
+                            .disabled(state.isFreeingRAM)
+                        }
+
+                        if let freedMsg = state.lastFreedRAMMessage {
+                            Text(freedMsg)
+                                .font(DS.Font.micro)
+                                .foregroundStyle(DS.Colors.success)
+                                .lineLimit(1)
                         }
                     }
                 }

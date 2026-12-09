@@ -6,9 +6,9 @@ struct AppIconView: View {
     var size: CGFloat = 34
 
     var body: some View {
-        Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+        Image(nsImage: AppIconCache.shared.icon(forFile: path, pointSize: size))
             .resizable()
-            .interpolation(.high)
+            .interpolation(.medium)
             .aspectRatio(contentMode: .fit)
             .frame(width: size, height: size)
             .clipShape(RoundedRectangle(cornerRadius: size * 0.2, style: .continuous))

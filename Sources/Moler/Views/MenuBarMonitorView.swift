@@ -8,8 +8,7 @@ struct MenuBarMonitorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Space.sm) {
             HStack(spacing: DS.Space.sm) {
-                if let iconPath = Bundle.main.path(forResource: "MolerIcon3D", ofType: "png"),
-                   let img = NSImage(contentsOfFile: iconPath) {
+                if let img = DSAssetCache.shared.bundledImage(named: "MolerIcon3D", ext: "png", maxPixelDimension: 56) {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
@@ -47,13 +46,52 @@ struct MenuBarMonitorView: View {
                         )
                     }
                     if let mem = snap.memory {
-                        barRow(
-                            icon: "memorychip.fill",
-                            title: "Memory",
-                            rightText: String(format: "%.0f%% · %@", mem.usedPercent ?? 0, (mem.pressure ?? "normal").capitalized),
-                            percent: mem.usedPercent ?? 0,
-                            color: DS.Colors.brandPrimary
-                        )
+                        VStack(alignment: .leading, spacing: 6) {
+                            barRow(
+                                icon: "memorychip.fill",
+                                title: "Memory",
+                                rightText: String(format: "%.0f%% · %@", mem.usedPercent ?? 0, (mem.pressure ?? "normal").capitalized),
+                                percent: mem.usedPercent ?? 0,
+                                color: DS.Colors.brandPrimary
+                            )
+                            HStack(spacing: DS.Space.xs) {
+                                if let freedMsg = state.lastFreedRAMMessage {
+                                    Text(freedMsg)
+                                        .font(DS.Font.micro)
+                                        .foregroundStyle(DS.Colors.success)
+                                        .lineLimit(1)
+                                } else {
+                                    Text("\(DS.Format.bytes(mem.available ?? 0)) available")
+                                        .font(DS.Font.micro.monospacedDigit())
+                                        .foregroundStyle(DS.Colors.textMuted)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Button {
+                                    Task { await state.freeUpRAM() }
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        if state.isFreeingRAM {
+                                            ProgressView().controlSize(.mini)
+                                        } else {
+                                            Image(systemName: "bolt.circle.fill")
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                        }
+                                        Text(state.isFreeingRAM ? "Freeing..." : "Free Up RAM")
+                                            .font(DS.Font.micro)
+                                    }
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3.5)
+                                    .background(DS.Colors.brandPrimary.opacity(0.24), in: Capsule())
+                                    .overlay(Capsule().strokeBorder(DS.Colors.brandPrimary.opacity(0.45), lineWidth: 0.75))
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(state.isFreeingRAM)
+                            }
+                        }
                     }
                     if let cpu = snap.cpu {
                         barRow(
@@ -111,8 +149,14 @@ struct MenuBarMonitorView: View {
             .foregroundStyle(DS.Colors.textSecondary)
         }
         .padding(DS.Space.md)
-        .frame(width: 284)
+        .frame(width: 288)
         .background(DSAtmosphericCanvas(section: state.selectedSection))
+        .onAppear {
+            state.setMenuBarPopoverOpen(true)
+        }
+        .onDisappear {
+            state.setMenuBarPopoverOpen(false)
+        }
     }
 
     private func menuActionRow(title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {

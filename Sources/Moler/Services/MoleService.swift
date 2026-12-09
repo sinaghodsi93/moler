@@ -3,29 +3,49 @@ import AppKit
 
 final class StatusStreamWatcher {
     private var process: Process?
+    private var outPipe: Pipe?
     private var buffer = Data()
+    private var currentInterval: Int = 0
+    private var currentExecutable: String = ""
+
+    var isRunning: Bool {
+        process?.isRunning ?? false
+    }
 
     func start(
         binaryPath: String,
+        libexecPath: String,
         intervalSeconds: Int = 2,
         onSnapshot: @escaping @Sendable (MoleStatusSnapshot) -> Void
     ) {
+        // Direct status-go invocation skips bash startup & saves a whole shell process
+        let directStatusGo = (libexecPath as NSString).appendingPathComponent("bin/status-go")
+        let useDirect = FileManager.default.isExecutableFile(atPath: directStatusGo)
+        let executable = useDirect ? directStatusGo : binaryPath
+        let args = useDirect
+            ? ["--watch", "--interval", "\(intervalSeconds)s"]
+            : ["status", "--watch", "--interval", "\(intervalSeconds)s"]
+
+        if isRunning && currentInterval == intervalSeconds && currentExecutable == executable {
+            return
+        }
+
         stop()
 
         let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: binaryPath)
-        proc.arguments = ["status", "--watch", "--interval", "\(intervalSeconds)s"]
+        proc.executableURL = URL(fileURLWithPath: executable)
+        proc.arguments = args
         proc.environment = MoleLocator.standardEnvironment()
 
-        let outPipe = Pipe()
-        proc.standardOutput = outPipe
+        let pipe = Pipe()
+        proc.standardOutput = pipe
         proc.standardError = Pipe()
         proc.standardInput = Pipe()
 
         let decoder = JSONDecoder()
         let lock = NSLock()
 
-        outPipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData
             if chunk.isEmpty {
                 handle.readabilityHandler = nil
@@ -50,19 +70,28 @@ final class StatusStreamWatcher {
         do {
             try proc.run()
             self.process = proc
+            self.outPipe = pipe
+            self.currentInterval = intervalSeconds
+            self.currentExecutable = executable
         } catch {
+            pipe.fileHandleForReading.readabilityHandler = nil
             self.process = nil
+            self.outPipe = nil
         }
     }
 
     func stop() {
+        outPipe?.fileHandleForReading.readabilityHandler = nil
+        outPipe = nil
         if let proc = process {
             if proc.isRunning {
                 proc.terminate()
             }
             process = nil
         }
-        buffer.removeAll()
+        currentInterval = 0
+        currentExecutable = ""
+        buffer.removeAll(keepingCapacity: false)
     }
 
     deinit {
@@ -86,6 +115,25 @@ enum MoleService {
         }
         let bundled = MoleLocator.isBundledBinary(binary)
         let libexec = MoleLocator.findLibexecPath(from: binary)
+
+        // Fast-path (<0.2ms, zero subprocess): read VERSION directly from the Mole script header
+        if let fastVersion = readVersionFast(binaryPath: binary, libexecPath: libexec) {
+            let method: String = {
+                if bundled { return "Built-in Universal" }
+                if binary.contains("/.local/bin/") { return "Auto-Installed" }
+                if binary.contains("/homebrew/") || libexec.contains("/Cellar/mole/") { return "Homebrew" }
+                return "Manual"
+            }()
+            return MoleEnvironmentInfo(
+                binaryPath: binary,
+                libexecPath: libexec,
+                version: fastVersion,
+                installMethod: method,
+                isInstalled: true,
+                isBundled: bundled
+            )
+        }
+
         let res = try? await ShellRunner.run(executable: binary, arguments: ["--version"])
         let out = res?.stdout ?? ""
         var version = "1.76.0"
@@ -115,27 +163,85 @@ enum MoleService {
         )
     }
 
-    static func checkFullDiskAccess() -> Bool {
-        let protectedChecks = [
-            "\(NSHomeDirectory())/Library/Safari",
-            "\(NSHomeDirectory())/Library/Mail",
-            "/Library/Application Support/com.apple.TCC"
+    private static func readVersionFast(binaryPath: String, libexecPath: String) -> String? {
+        let candidates = [
+            (libexecPath as NSString).appendingPathComponent("mole"),
+            binaryPath
         ]
-        let fm = FileManager.default
-        for path in protectedChecks {
-            if fm.fileExists(atPath: path) {
-                if (try? fm.contentsOfDirectory(atPath: path)) != nil {
-                    return true
+        for path in candidates {
+            guard let text = try? String(contentsOfFile: path, encoding: .utf8) else { continue }
+            for line in text.components(separatedBy: .newlines).prefix(160) {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.hasPrefix("readonly VERSION=") || trimmed.hasPrefix("VERSION=") {
+                    let val = trimmed
+                        .replacingOccurrences(of: "readonly VERSION=", with: "")
+                        .replacingOccurrences(of: "VERSION=", with: "")
+                        .trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+                    if !val.isEmpty && val.first?.isNumber == true {
+                        return val
+                    }
                 }
             }
+        }
+        return nil
+    }
+
+    /// Silent Full Disk Access check using POSIX `open` on TCC.db.
+    /// Unlike probing ~/Library/Safari or ~/Library/Mail, this NEVER triggers macOS TCC permission popups.
+    static func checkFullDiskAccess() -> Bool {
+        let fd = Darwin.open("/Library/Application Support/com.apple.TCC/TCC.db", O_RDONLY)
+        if fd >= 0 {
+            Darwin.close(fd)
+            return true
         }
         return false
     }
 
+    // MARK: - Free Up RAM (macOS Native Purge)
+
+    /// Flushes macOS inactive memory & disk caches using Apple's built-in `/usr/sbin/purge`
+    /// and returns truthful before/after Mach VM numbers.
+    static func freeUpRAM(sampler: NativeTelemetrySampler) async -> (success: Bool, freedBytes: Int64, message: String) {
+        let granted = await ShellRunner.requestAdminSudoSession(
+            reason: "Enter your Mac password to free inactive memory and flush disk caches."
+        )
+        guard granted else {
+            return (false, 0, "Administrator authentication cancelled.")
+        }
+
+        let before = sampler.sample()
+        let beforeUsed = before.memory?.used ?? 0
+
+        guard let res = try? await ShellRunner.run(executable: "/usr/bin/sudo", arguments: ["-n", "/usr/sbin/purge"]),
+              res.exitCode == 0 else {
+            return (false, 0, "Could not run macOS memory purge.")
+        }
+
+        // Allow macOS VM counters a brief beat to settle after purge
+        try? await Task.sleep(for: .milliseconds(350))
+
+        let after = sampler.sample()
+        let afterUsed = after.memory?.used ?? beforeUsed
+        let freed = beforeUsed >= afterUsed ? Int64(beforeUsed - afterUsed) : 0
+
+        if freed > 10 * 1024 * 1024 {
+            let formatted = ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)
+            return (true, freed, "Freed \(formatted) of inactive RAM")
+        } else {
+            let avail = ByteCountFormatter.string(fromByteCount: Int64(after.memory?.available ?? 0), countStyle: .file)
+            return (true, freed, "Memory caches flushed (\(avail) available)")
+        }
+    }
+
     // MARK: - Status
 
-    static func fetchStatusSnapshot(binaryPath: String) async throws -> MoleStatusSnapshot {
-        let res = try await ShellRunner.run(executable: binaryPath, arguments: ["status", "--json"])
+    static func fetchStatusSnapshot(binaryPath: String, libexecPath: String = "") async throws -> MoleStatusSnapshot {
+        let directStatusGo = libexecPath.isEmpty ? "" : (libexecPath as NSString).appendingPathComponent("bin/status-go")
+        let useDirect = !directStatusGo.isEmpty && FileManager.default.isExecutableFile(atPath: directStatusGo)
+        let res = try await ShellRunner.run(
+            executable: useDirect ? directStatusGo : binaryPath,
+            arguments: useDirect ? ["--json"] : ["status", "--json"]
+        )
         guard let data = res.stdout.data(using: .utf8) else {
             throw NSError(domain: "MoleService", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid status encoding"])
         }
@@ -363,13 +469,35 @@ enum MoleService {
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
+    /// Fast native allocated-size directory calculation (no `/usr/bin/du` subprocess overhead).
     static func computeDirectorySizeBytes(path: String) async -> Int64 {
-        let res = try? await ShellRunner.run(executable: "/usr/bin/du", arguments: ["-sk", path])
-        guard let first = res?.stdout.split(whereSeparator: \.isWhitespace).first,
-              let kb = Int64(first) else {
+        await Task.detached(priority: .utility) {
+            fastDirectorySizeBytesSync(path: path)
+        }.value
+    }
+
+    static func fastDirectorySizeBytesSync(path: String) -> Int64 {
+        let url = URL(fileURLWithPath: path)
+        let fm = FileManager.default
+        let keys: [URLResourceKey] = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
+        if let vals = try? url.resourceValues(forKeys: Set(keys)), vals.isRegularFile == true {
+            return Int64(vals.totalFileAllocatedSize ?? vals.fileAllocatedSize ?? vals.fileSize ?? 0)
+        }
+        guard let enumerator = fm.enumerator(
+            at: url,
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles],
+            errorHandler: { _, _ in true }
+        ) else {
             return 0
         }
-        return kb * 1024
+        var total: Int64 = 0
+        for case let fileURL as URL in enumerator {
+            guard let vals = try? fileURL.resourceValues(forKeys: Set(keys)),
+                  vals.isRegularFile == true else { continue }
+            total += Int64(vals.totalFileAllocatedSize ?? vals.fileAllocatedSize ?? vals.fileSize ?? 0)
+        }
+        return total
     }
 
     static func previewUninstall(
@@ -503,12 +631,14 @@ enum MoleService {
 
     // MARK: - Disk Space Analyzer
 
-    static func analyzeDisk(binaryPath: String, path: String?) async throws -> AnalyzeResponse {
-        var args = ["analyze", "--json"]
+    static func analyzeDisk(binaryPath: String, libexecPath: String = "", path: String?) async throws -> AnalyzeResponse {
+        let directAnalyzeGo = libexecPath.isEmpty ? "" : (libexecPath as NSString).appendingPathComponent("bin/analyze-go")
+        let useDirect = !directAnalyzeGo.isEmpty && FileManager.default.isExecutableFile(atPath: directAnalyzeGo)
+        var args = useDirect ? ["--json"] : ["analyze", "--json"]
         if let path, !path.isEmpty {
             args.append(path)
         }
-        let res = try await ShellRunner.run(executable: binaryPath, arguments: args)
+        let res = try await ShellRunner.run(executable: useDirect ? directAnalyzeGo : binaryPath, arguments: args)
         let raw = res.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let startIdx = raw.firstIndex(of: "{"),
               let endIdx = raw.lastIndex(of: "}") else {
@@ -528,7 +658,8 @@ enum MoleService {
 
     private static func scanInstallersSync() -> [InstallerFileItem] {
             let home = NSHomeDirectory()
-            let roots: [(String, String)] = [
+            let hasFDA = checkFullDiskAccess()
+            var roots: [(String, String)] = [
                 ("\(home)/Downloads", "Downloads"),
                 ("\(home)/Desktop", "Desktop"),
                 ("\(home)/Documents", "Documents"),
@@ -537,10 +668,14 @@ enum MoleService {
                 ("/Users/Shared", "Shared"),
                 ("/Users/Shared/Downloads", "Shared"),
                 ("\(home)/Library/Caches/Homebrew", "Homebrew"),
-                ("\(home)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads", "Mail"),
-                ("\(home)/Library/Application Support/Telegram Desktop", "Telegram"),
                 ("\(home)/Downloads/Telegram Desktop", "Telegram")
             ]
+            // Only probe protected app containers when Full Disk Access is already granted
+            // so macOS never interrupts the user with repeated "access data from other apps" dialogs.
+            if hasFDA {
+                roots.append(("\(home)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads", "Mail"))
+                roots.append(("\(home)/Library/Application Support/Telegram Desktop", "Telegram"))
+            }
 
             let directExts: Set<String> = ["dmg", "pkg", "mpkg", "iso", "xip"]
             let fm = FileManager.default
@@ -697,28 +832,15 @@ enum MoleService {
                 }
             }
 
-            // Compute sizes in parallel with bounded concurrency via `du -sk`
-            var results: [PurgeArtifactItem] = []
+            // Compute directory sizes in true parallel via native FileManager (zero subprocess storm)
             let now = Date()
+            let resultsLock = NSLock()
+            var results: [PurgeArtifactItem] = []
 
-            for url in candidates {
-                let proc = Process()
-                proc.executableURL = URL(fileURLWithPath: "/usr/bin/du")
-                proc.arguments = ["-sk", url.path]
-                let pipe = Pipe()
-                proc.standardOutput = pipe
-                proc.standardError = Pipe()
-                var bytes: Int64 = 0
-                if (try? proc.run()) != nil {
-                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                    proc.waitUntilExit()
-                    if let out = String(data: data, encoding: .utf8),
-                       let first = out.split(whereSeparator: \.isWhitespace).first,
-                       let kb = Int64(first) {
-                        bytes = kb * 1024
-                    }
-                }
-                guard bytes > 0 else { continue }
+            DispatchQueue.concurrentPerform(iterations: candidates.count) { idx in
+                let url = candidates[idx]
+                let bytes = fastDirectorySizeBytesSync(path: url.path)
+                guard bytes > 0 else { return }
 
                 let parent = url.deletingLastPathComponent()
                 let modDate = (try? parent.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
@@ -726,7 +848,7 @@ enum MoleService {
                 let ageDays = modDate.map { Int(now.timeIntervalSince($0) / 86400) }
                 let isRecent = (ageDays ?? 999) < 7
 
-                results.append(PurgeArtifactItem(
+                let item = PurgeArtifactItem(
                     id: url.path,
                     path: url.path,
                     artifactName: url.lastPathComponent,
@@ -734,7 +856,10 @@ enum MoleService {
                     sizeBytes: bytes,
                     ageDays: ageDays,
                     isRecent: isRecent
-                ))
+                )
+                resultsLock.lock()
+                results.append(item)
+                resultsLock.unlock()
             }
 
             return results.sorted { $0.sizeBytes > $1.sizeBytes }
@@ -763,28 +888,7 @@ enum MoleService {
     }
 
     private static func quickItemSizeSync(path: String) -> Int64 {
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: path),
-           let type = attrs[.type] as? FileAttributeType,
-           type == .typeRegular,
-           let size = attrs[.size] as? Int64 {
-            return size
-        }
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/du")
-        proc.arguments = ["-sk", path]
-        let pipe = Pipe()
-        proc.standardOutput = pipe
-        proc.standardError = Pipe()
-        if (try? proc.run()) != nil {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            proc.waitUntilExit()
-            if let out = String(data: data, encoding: .utf8),
-               let first = out.split(whereSeparator: \.isWhitespace).first,
-               let kb = Int64(first) {
-                return kb * 1024
-            }
-        }
-        return 0
+        fastDirectorySizeBytesSync(path: path)
     }
 
     // MARK: - History

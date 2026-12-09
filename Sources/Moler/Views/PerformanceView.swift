@@ -22,11 +22,26 @@ struct PerformanceView: View {
                 ) {
                     HStack(spacing: DS.Space.xs) {
                         Button {
+                            Task { await state.freeUpRAM() }
+                        } label: {
+                            if state.isFreeingRAM {
+                                HStack(spacing: 5) {
+                                    ProgressView().controlSize(.mini)
+                                    Text("Freeing...")
+                                }
+                            } else {
+                                Label("Free Up RAM", systemImage: "memorychip")
+                            }
+                        }
+                        .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                        .disabled(state.isFreeingRAM)
+
+                        Button {
                             Task { await state.runOptimize(dryRun: true) }
                         } label: {
                             Label("Preview", systemImage: "eye")
                         }
-                        .buttonStyle(DSSecondaryButtonStyle())
+                        .buttonStyle(DSSecondaryButtonStyle(compact: true))
                         .disabled(state.isOptimizeRunning)
 
                         Button {
@@ -37,7 +52,7 @@ struct PerformanceView: View {
                                 Text(state.isOptimizeRunning ? "Running..." : "Run Optimization")
                             }
                         }
-                        .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.performance.accentColor))
+                        .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.performance.accentColor, compact: true))
                         .disabled(state.isOptimizeRunning)
                     }
                 }

@@ -52,6 +52,9 @@ struct MainShellView: View {
             }
         }
         .animation(DS.Motion.snappy, value: state.toastMessage)
+        .onChange(of: state.selectedSection) { _, _ in
+            state.updateTelemetryMode()
+        }
         .task {
             await state.bootstrap()
         }
@@ -63,8 +66,7 @@ struct MainShellView: View {
         VStack(alignment: .leading, spacing: 0) {
             // Subtle Moler Brand Header below macOS traffic lights
             HStack(spacing: DS.Space.xs + 2) {
-                if let iconPath = Bundle.main.path(forResource: "MolerIcon3D", ofType: "png"),
-                   let img = NSImage(contentsOfFile: iconPath) {
+                if let img = DSAssetCache.shared.bundledImage(named: "MolerIcon3D", ext: "png", maxPixelDimension: 60) {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
@@ -75,7 +77,7 @@ struct MainShellView: View {
                     Text("Moler")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.5"
+                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.6"
                     Text("v\(appVersion)")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(DS.Colors.textMuted)
@@ -95,41 +97,10 @@ struct MainShellView: View {
 
             Spacer()
 
-            // Mini Storage Pill + Settings
+            // Mini Storage Pill (isolated leaf view so telemetry ticks don't redraw MainShellView) + Settings
             VStack(alignment: .leading, spacing: DS.Space.xs) {
-                if let disk = state.status?.primaryDisk, let usedPct = disk.usedPercent {
-                    Button {
-                        withAnimation(DS.Motion.snappy) { state.selectedSection = .spaceLens }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Text("Storage")
-                                    .font(DS.Font.micro)
-                                    .foregroundStyle(DS.Colors.textMuted)
-                                    .lineLimit(1)
-                                Spacer()
-                                Text("\(DS.Format.bytes(disk.freeBytes)) free")
-                                    .font(DS.Font.micro.monospacedDigit())
-                                    .foregroundStyle(DS.Colors.usage(for: usedPct))
-                                    .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
-                            }
-                            GeometryReader { geo in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(DS.Surface.track)
-                                    Capsule()
-                                        .fill(DS.Colors.usage(for: usedPct))
-                                        .frame(width: max(4, geo.size.width * CGFloat(min(1, usedPct / 100))))
-                                }
-                            }
-                            .frame(height: 4)
-                        }
-                        .padding(.horizontal, DS.Space.sm)
-                        .padding(.vertical, 9)
-                        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous).strokeBorder(DS.Surface.borderSubtle, lineWidth: 0.75))
-                    }
-                    .buttonStyle(.plain)
+                SidebarStoragePill(telemetry: state.telemetry) {
+                    withAnimation(DS.Motion.snappy) { state.selectedSection = .spaceLens }
                 }
 
                 sidebarPillButton(for: .settings)
@@ -313,5 +284,46 @@ struct MainShellView: View {
             }
         }
         .padding(DS.Space.xxl)
+    }
+}
+
+/// Isolated leaf view so telemetry refreshes never re-evaluate the entire sidebar or atmospheric canvas.
+private struct SidebarStoragePill: View {
+    let telemetry: TelemetryStore
+    let onTap: () -> Void
+
+    var body: some View {
+        if let disk = telemetry.status?.primaryDisk, let usedPct = disk.usedPercent {
+            Button(action: onTap) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack {
+                        Text("Storage")
+                            .font(DS.Font.micro)
+                            .foregroundStyle(DS.Colors.textMuted)
+                            .lineLimit(1)
+                        Spacer()
+                        Text("\(DS.Format.bytes(disk.freeBytes)) free")
+                            .font(DS.Font.micro.monospacedDigit())
+                            .foregroundStyle(DS.Colors.usage(for: usedPct))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(DS.Surface.track)
+                            Capsule()
+                                .fill(DS.Colors.usage(for: usedPct))
+                                .frame(width: max(4, geo.size.width * CGFloat(min(1, usedPct / 100))))
+                        }
+                    }
+                    .frame(height: 4)
+                }
+                .padding(.horizontal, DS.Space.sm)
+                .padding(.vertical, 9)
+                .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous).strokeBorder(DS.Surface.borderSubtle, lineWidth: 0.75))
+            }
+            .buttonStyle(.plain)
+        }
     }
 }

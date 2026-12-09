@@ -42,6 +42,9 @@ struct HistoryProtectionView: View {
                 historyTab
             }
         }
+        .task {
+            await state.ensureProtectionLoaded()
+        }
     }
 
     // MARK: - Whitelist Tab

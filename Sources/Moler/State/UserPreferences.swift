@@ -65,6 +65,16 @@ final class UserPreferences {
         didSet { defaults.set(defaultUseTrashForUninstall, forKey: "moler.defaultUseTrashForUninstall") }
     }
 
+    /// Projects touched within this many months are treated as active and are not
+    /// pre-selected by "Select Stale" in Dev & Installers.
+    static let purgeProtectMonthOptions = [1, 3, 6, 12]
+
+    var purgeProtectMonths: Int {
+        didSet { defaults.set(purgeProtectMonths, forKey: "moler.purgeProtectMonths") }
+    }
+
+    var purgeProtectDays: Int { purgeProtectMonths * 30 }
+
     var launchAtLoginEnabled: Bool = false
     var launchAtLoginStatusNote: String = ""
 
@@ -112,6 +122,9 @@ final class UserPreferences {
         } else {
             self.defaultUseTrashForUninstall = true
         }
+
+        let savedProtectMonths = defaults.integer(forKey: "moler.purgeProtectMonths")
+        self.purgeProtectMonths = Self.purgeProtectMonthOptions.contains(savedProtectMonths) ? savedProtectMonths : 6
 
         refreshLaunchAtLoginStatus()
     }

@@ -200,6 +200,26 @@ struct SettingsView: View {
                             }
                             .frame(width: 190)
                         }
+
+                        Divider()
+
+                        HStack(spacing: DS.Space.md) {
+                            settingIcon("hammer.fill", color: DS.Colors.warning)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Protect Active Projects")
+                                    .font(DS.Font.bodyStrong)
+                                Text("Build folders (node_modules, target, dist…) are only picked by \"Select Stale\" when the project root has not changed for this long.")
+                                    .font(DS.Font.caption)
+                                    .foregroundStyle(DS.Colors.textSecondary)
+                            }
+                            Spacer()
+                            Picker("", selection: $prefs.purgeProtectMonths) {
+                                ForEach(UserPreferences.purgeProtectMonthOptions, id: \.self) { months in
+                                    Text(months == 1 ? "1 month" : "\(months) months").tag(months)
+                                }
+                            }
+                            .frame(width: 190)
+                        }
                     }
                 }
 

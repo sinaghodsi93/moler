@@ -843,10 +843,9 @@ enum MoleService {
                 guard bytes > 0 else { return }
 
                 let parent = url.deletingLastPathComponent()
-                let modDate = (try? parent.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                let modDate = projectLastActivityDate(projectRoot: parent, ignoring: targetNames)
                     ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
-                let ageDays = modDate.map { Int(now.timeIntervalSince($0) / 86400) }
-                let isRecent = (ageDays ?? 999) < 7
+                let ageDays = modDate.map { max(0, Int(now.timeIntervalSince($0) / 86400)) }
 
                 let item = PurgeArtifactItem(
                     id: url.path,
@@ -854,8 +853,7 @@ enum MoleService {
                     artifactName: url.lastPathComponent,
                     projectName: parent.lastPathComponent,
                     sizeBytes: bytes,
-                    ageDays: ageDays,
-                    isRecent: isRecent
+                    ageDays: ageDays
                 )
                 resultsLock.lock()
                 results.append(item)
@@ -863,6 +861,45 @@ enum MoleService {
             }
 
             return results.sorted { $0.sizeBytes > $1.sizeBytes }
+    }
+
+    /// Newest modification date that shows real work in a project root.
+    ///
+    /// Looks one level deep only (cheap): the root folder itself, each direct child
+    /// except rebuildable artifact folders (node_modules, dist, ...), and git's
+    /// HEAD / index / logs/HEAD, which change on every commit, checkout and stage.
+    /// A folder's own mtime changes when a file inside it is added or removed, so
+    /// `src/` etc. still reflect edits one level down.
+    static func projectLastActivityDate(projectRoot: URL, ignoring artifactNames: Set<String>) -> Date? {
+        let fm = FileManager.default
+        let key: URLResourceKey = .contentModificationDateKey
+        var newest: Date?
+
+        func consider(_ url: URL) {
+            guard let date = try? url.resourceValues(forKeys: [key]).contentModificationDate else { return }
+            if newest == nil || date > newest! { newest = date }
+        }
+
+        consider(projectRoot)
+
+        if let children = try? fm.contentsOfDirectory(
+            at: projectRoot,
+            includingPropertiesForKeys: [key],
+            options: []
+        ) {
+            // .DS_Store changes when Finder merely opens the folder, so it is not real work.
+            for child in children
+            where !artifactNames.contains(child.lastPathComponent) && child.lastPathComponent != ".DS_Store" {
+                consider(child)
+            }
+        }
+
+        let git = projectRoot.appendingPathComponent(".git")
+        for sub in ["HEAD", "index", "logs/HEAD"] {
+            consider(git.appendingPathComponent(sub))
+        }
+
+        return newest
     }
 
     static func trashPaths(_ paths: [String]) async -> (removedCount: Int, freedBytes: Int64, failures: [String]) {

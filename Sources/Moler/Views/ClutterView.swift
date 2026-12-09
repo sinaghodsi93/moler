@@ -336,9 +336,11 @@ struct ClutterView: View {
                             }
                             .buttonStyle(DSSecondaryButtonStyle(compact: true))
 
-                            Button("Select Stale (7d+)") {
-                                selectedPurgeIDs = Set(state.purgeArtifacts.filter { !$0.isRecent }.map(\.id))
+                            Button("Select Stale (\(state.preferences.purgeProtectMonths)mo+)") {
+                                let protectDays = state.preferences.purgeProtectDays
+                                selectedPurgeIDs = Set(state.purgeArtifacts.filter { !$0.isActive(protectDays: protectDays) }.map(\.id))
                             }
+                            .help("Selects build folders in projects untouched for \(state.preferences.purgeProtectMonths)+ months. Change this in Settings → Safety.")
                             .buttonStyle(DSSecondaryButtonStyle(compact: true))
                             .disabled(state.purgeArtifacts.isEmpty)
 
@@ -414,9 +416,10 @@ struct ClutterView: View {
                                                 .lineLimit(1)
                                             DSStatusPill(text: artifact.artifactName, color: NavigationSection.clutter.accentColor)
                                             if let days = artifact.ageDays {
+                                                let active = artifact.isActive(protectDays: state.preferences.purgeProtectDays)
                                                 DSStatusPill(
-                                                    text: artifact.isRecent ? "Active (\(days)d)" : "\(days)d old",
-                                                    color: artifact.isRecent ? DS.Colors.warning : DS.Colors.slate
+                                                    text: active ? "Active (\(days)d)" : "\(days)d old",
+                                                    color: active ? DS.Colors.warning : DS.Colors.slate
                                                 )
                                             }
                                             Spacer()

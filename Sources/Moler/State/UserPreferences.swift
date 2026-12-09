@@ -33,6 +33,10 @@ enum MenuBarMetricDisplay: String, CaseIterable, Identifiable {
 final class UserPreferences {
     private let defaults = UserDefaults.standard
 
+    var keepRunningInMenuBarOnClose: Bool {
+        didSet { defaults.set(keepRunningInMenuBarOnClose, forKey: "moler.keepRunningInMenuBarOnClose") }
+    }
+
     var showMenuBarExtra: Bool {
         didSet { defaults.set(showMenuBarExtra, forKey: "moler.showMenuBarExtra") }
     }
@@ -65,6 +69,12 @@ final class UserPreferences {
     var launchAtLoginStatusNote: String = ""
 
     init() {
+        if defaults.object(forKey: "moler.keepRunningInMenuBarOnClose") != nil {
+            self.keepRunningInMenuBarOnClose = defaults.bool(forKey: "moler.keepRunningInMenuBarOnClose")
+        } else {
+            self.keepRunningInMenuBarOnClose = true
+        }
+
         if defaults.object(forKey: "moler.showMenuBarExtra") != nil {
             self.showMenuBarExtra = defaults.bool(forKey: "moler.showMenuBarExtra")
         } else {

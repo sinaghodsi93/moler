@@ -15,20 +15,28 @@ struct DSAtmosphericCanvas: View {
                 endPoint: .bottomTrailing
             )
 
-            // Large luminous radial spotlight in upper-right hero zone
+            // Primary bioluminescent aurora plume (upper right)
             RadialGradient(
-                colors: [p.ambientOrb.opacity(0.62), p.ambientOrb.opacity(0.18), .clear],
-                center: UnitPoint(x: 0.64, y: 0.24),
+                colors: [p.auroraPrimary.opacity(0.46), p.auroraPrimary.opacity(0.12), .clear],
+                center: UnitPoint(x: 0.68, y: 0.20),
                 startRadius: 20,
-                endRadius: 560
+                endRadius: 540
             )
 
-            // Soft secondary accent glow behind the bottom circular action orb
+            // Secondary deep ambient counter-glow (lower left)
             RadialGradient(
-                colors: [p.orbButtonTop.opacity(0.24), .clear],
-                center: UnitPoint(x: 0.58, y: 0.94),
+                colors: [p.auroraSecondary.opacity(0.32), .clear],
+                center: UnitPoint(x: 0.22, y: 0.86),
                 startRadius: 10,
-                endRadius: 240
+                endRadius: 420
+            )
+
+            // Subtle floor spotlight behind the circular action orb
+            RadialGradient(
+                colors: [p.orbButtonTop.opacity(0.20), .clear],
+                center: UnitPoint(x: 0.60, y: 0.94),
+                startRadius: 10,
+                endRadius: 230
             )
         }
         .ignoresSafeArea()
@@ -137,25 +145,27 @@ enum MolerMascotPose {
     }
 }
 
-/// Rock-solid, clipped, non-drifting 3D hero artwork presenter.
+/// Rock-solid, seamlessly feathered 3D hero artwork presenter (zero hard box clipping!).
 struct DSMolerHeroArtwork: View {
     let pose: MolerMascotPose
     var size: CGFloat = 210
-    var glowColor: Color = DS.Colors.magenta
+    var glowColor: Color = DS.Colors.brandPrimary
 
     var body: some View {
         let (name, ext) = pose.resourceName
         ZStack {
+            // Soft feathered aurora halo that reaches 0% opacity well inside its container
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [glowColor.opacity(0.38), .clear],
+                        colors: [glowColor.opacity(0.36), glowColor.opacity(0.10), .clear],
                         center: .center,
-                        startRadius: 20,
-                        endRadius: size * 0.72
+                        startRadius: size * 0.18,
+                        endRadius: size * 0.68
                     )
                 )
-                .frame(width: size * 1.35, height: size * 1.35)
+                .frame(width: size * 1.4, height: size * 1.4)
+                .allowsHitTesting(false)
 
             if let path = Bundle.main.path(forResource: name, ofType: ext),
                let img = NSImage(contentsOfFile: path) {
@@ -165,35 +175,34 @@ struct DSMolerHeroArtwork: View {
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
                         .frame(width: size, height: size)
-                        .shadow(color: Color.black.opacity(0.40), radius: 22, y: 12)
+                        .shadow(color: Color.black.opacity(0.42), radius: 18, y: 10)
                 } else {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fill)
                         .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                            RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
                                 .strokeBorder(
                                     LinearGradient(
-                                        colors: [Color.white.opacity(0.45), glowColor.opacity(0.35), Color.white.opacity(0.12)],
+                                        colors: [Color.white.opacity(0.46), glowColor.opacity(0.38), Color.white.opacity(0.10)],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
                                     ),
                                     lineWidth: 1.5
                                 )
                         )
-                        .shadow(color: Color.black.opacity(0.42), radius: 24, y: 14)
+                        .shadow(color: Color.black.opacity(0.45), radius: 22, y: 12)
                 }
             }
         }
-        .frame(width: size * 1.15, height: size * 1.15)
-        .clipped()
+        .frame(width: size * 1.12, height: size * 1.12)
     }
 }
 
-/// CleanMyMac-style sculptural 3D glass emblem for sections without a bespoke character render.
+/// Sculptural 3D frosted-glass emblem with seamless feathered aura (zero box clipping!).
 struct DSGlassHeroEmblem: View {
     let icon: String
     let accentTop: Color
@@ -202,36 +211,34 @@ struct DSGlassHeroEmblem: View {
 
     var body: some View {
         ZStack {
-            // Ambient glow behind sculpture
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [accentTop.opacity(0.45), .clear],
+                        colors: [accentTop.opacity(0.38), accentTop.opacity(0.10), .clear],
                         center: .center,
-                        startRadius: 12,
-                        endRadius: size * 0.72
+                        startRadius: size * 0.14,
+                        endRadius: size * 0.66
                     )
                 )
-                .frame(width: size * 1.35, height: size * 1.35)
+                .frame(width: size * 1.38, height: size * 1.38)
+                .allowsHitTesting(false)
 
-            // Back tilted frosted glass disc
             RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.24), Color.white.opacity(0.06)],
+                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.05)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
                 )
-                .frame(width: size * 0.88, height: size * 0.88)
+                .frame(width: size * 0.86, height: size * 0.86)
                 .overlay(
                     RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.30), lineWidth: 1.2)
+                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 1.2)
                 )
                 .rotationEffect(.degrees(-8))
                 .offset(x: -10, y: 8)
 
-            // Front sculptural glossy tile
             RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                 .fill(
                     LinearGradient(
@@ -240,7 +247,7 @@ struct DSGlassHeroEmblem: View {
                         endPoint: .bottomTrailing
                     )
                 )
-                .frame(width: size * 0.84, height: size * 0.84)
+                .frame(width: size * 0.82, height: size * 0.82)
                 .overlay(
                     RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                         .fill(
@@ -256,15 +263,14 @@ struct DSGlassHeroEmblem: View {
                     RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                         .strokeBorder(Color.white.opacity(0.42), lineWidth: 1.4)
                 )
-                .shadow(color: Color.black.opacity(0.36), radius: 20, y: 12)
+                .shadow(color: Color.black.opacity(0.38), radius: 20, y: 12)
 
             Image(systemName: icon)
                 .font(.system(size: size * 0.34, weight: .semibold))
                 .foregroundStyle(.white)
-                .shadow(color: Color.black.opacity(0.25), radius: 6, y: 3)
+                .shadow(color: Color.black.opacity(0.24), radius: 6, y: 3)
         }
-        .frame(width: size * 1.2, height: size * 1.15)
-        .clipped()
+        .frame(width: size * 1.12, height: size * 1.12)
     }
 }
 
@@ -553,8 +559,11 @@ struct DSVisualRingGauge: View {
                     .monospacedDigit()
                     .foregroundStyle(.white)
                 Text(labelText)
-                    .font(DS.Font.captionStrong)
+                    .font(.system(size: max(9.5, size * 0.095), weight: .semibold))
                     .foregroundStyle(color)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .frame(maxWidth: size * 0.68)
             }
         }
         .frame(width: size, height: size)
@@ -627,98 +636,119 @@ struct DSDonutChartView: View {
     let centerTitle: String
     let centerSubtitle: String
     var selectedID: String? = nil
+    var verticalLayout: Bool = false
     var onSelect: ((String?) -> Void)? = nil
     @State private var hoveredID: String? = nil
 
     var body: some View {
         let total = max(slices.reduce(0) { $0 + max(0, $1.value) }, 0.0001)
         let ranges = computeRanges(total: total)
+        let ringSize: CGFloat = verticalLayout ? 128 : 156
 
-        HStack(spacing: DS.Space.xl) {
-            ZStack {
-                Circle()
-                    .stroke(DS.Surface.track, lineWidth: 20)
-
-                ForEach(ranges, id: \.slice.id) { item in
-                    let isHighlighted = (selectedID == item.slice.id) || (hoveredID == item.slice.id)
-                    let dimmed = (selectedID != nil && selectedID != item.slice.id)
-
-                    Circle()
-                        .trim(from: item.start, to: max(item.start + 0.004, item.end - 0.006))
-                        .stroke(
-                            item.slice.color.opacity(dimmed ? 0.28 : 1.0),
-                            style: StrokeStyle(lineWidth: isHighlighted ? 25 : 20, lineCap: .butt)
-                        )
-                        .rotationEffect(.degrees(-90))
-                        .animation(DS.Motion.snappy, value: isHighlighted)
+        Group {
+            if verticalLayout {
+                VStack(spacing: DS.Space.md) {
+                    donutRing(ranges: ranges, size: ringSize)
+                    legendList(total: total)
                 }
-
-                VStack(spacing: 2) {
-                    if let activeID = hoveredID ?? selectedID,
-                       let active = slices.first(where: { $0.id == activeID }) {
-                        Text(active.valueText)
-                            .font(DS.Font.metricMedium)
-                            .monospacedDigit()
-                            .foregroundStyle(active.color)
-                        Text(active.label)
-                            .font(DS.Font.micro)
-                            .foregroundStyle(DS.Colors.textSecondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: 100)
-                    } else {
-                        Text(centerTitle)
-                            .font(DS.Font.metricMedium)
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                        Text(centerSubtitle)
-                            .font(DS.Font.caption)
-                            .foregroundStyle(DS.Colors.textSecondary)
-                    }
+            } else {
+                HStack(spacing: DS.Space.xl) {
+                    donutRing(ranges: ranges, size: ringSize)
+                    legendList(total: total)
                 }
             }
-            .frame(width: 158, height: 158)
-            .fixedSize()
-
-            VStack(alignment: .leading, spacing: DS.Space.xs) {
-                ForEach(slices.prefix(7)) { slice in
-                    let pct = (slice.value / total) * 100
-                    let isSelected = selectedID == slice.id
-
-                    Button {
-                        if let onSelect {
-                            onSelect(isSelected ? nil : slice.id)
-                        }
-                    } label: {
-                        HStack(spacing: DS.Space.xs) {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(slice.color)
-                                .frame(width: 10, height: 10)
-                            Text(slice.label)
-                                .font(isSelected ? DS.Font.captionStrong : DS.Font.caption)
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Spacer(minLength: DS.Space.sm)
-                            Text(slice.valueText)
-                                .font(DS.Font.captionStrong.monospacedDigit())
-                                .foregroundStyle(.white)
-                            Text(String(format: "%.0f%%", pct))
-                                .font(DS.Font.micro.monospacedDigit())
-                                .foregroundStyle(DS.Colors.textSecondary)
-                                .frame(width: 34, alignment: .trailing)
-                        }
-                        .padding(.horizontal, DS.Space.xs)
-                        .padding(.vertical, DS.Space.xxs)
-                        .background(
-                            RoundedRectangle(cornerRadius: DS.Radius.xs, style: .continuous)
-                                .fill(isSelected ? slice.color.opacity(0.24) : (hoveredID == slice.id ? DS.Surface.hoverFill : .clear))
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .onHover { h in hoveredID = h ? slice.id : nil }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func donutRing(ranges: [(slice: DSDonutSlice, start: CGFloat, end: CGFloat)], size: CGFloat) -> some View {
+        let strokeW: CGFloat = verticalLayout ? 16 : 20
+        return ZStack {
+            Circle()
+                .stroke(DS.Surface.track, lineWidth: strokeW)
+
+            ForEach(ranges, id: \.slice.id) { item in
+                let isHighlighted = (selectedID == item.slice.id) || (hoveredID == item.slice.id)
+                let dimmed = (selectedID != nil && selectedID != item.slice.id)
+
+                Circle()
+                    .trim(from: item.start, to: max(item.start + 0.004, item.end - 0.006))
+                    .stroke(
+                        item.slice.color.opacity(dimmed ? 0.28 : 1.0),
+                        style: StrokeStyle(lineWidth: isHighlighted ? strokeW + 4 : strokeW, lineCap: .butt)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .animation(DS.Motion.snappy, value: isHighlighted)
+            }
+
+            VStack(spacing: 2) {
+                if let activeID = hoveredID ?? selectedID,
+                   let active = slices.first(where: { $0.id == activeID }) {
+                    Text(active.valueText)
+                        .font(DS.Font.metricMedium)
+                        .monospacedDigit()
+                        .foregroundStyle(active.color)
+                    Text(active.label)
+                        .font(DS.Font.micro)
+                        .foregroundStyle(DS.Colors.textSecondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: size * 0.65)
+                } else {
+                    Text(centerTitle)
+                        .font(DS.Font.metricMedium)
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                    Text(centerSubtitle)
+                        .font(DS.Font.caption)
+                        .foregroundStyle(DS.Colors.textSecondary)
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .fixedSize()
+    }
+
+    private func legendList(total: Double) -> some View {
+        VStack(alignment: .leading, spacing: DS.Space.xs - 2) {
+            ForEach(slices.prefix(7)) { slice in
+                let pct = (slice.value / total) * 100
+                let isSelected = selectedID == slice.id
+
+                Button {
+                    if let onSelect {
+                        onSelect(isSelected ? nil : slice.id)
+                    }
+                } label: {
+                    HStack(spacing: DS.Space.xs) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(slice.color)
+                            .frame(width: 9, height: 9)
+                        Text(slice.label)
+                            .font(isSelected ? DS.Font.captionStrong : DS.Font.caption)
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Spacer(minLength: DS.Space.xs)
+                        Text(slice.valueText)
+                            .font(DS.Font.captionStrong.monospacedDigit())
+                            .foregroundStyle(.white)
+                            .fixedSize(horizontal: true, vertical: false)
+                        Text(String(format: "%.0f%%", pct))
+                            .font(DS.Font.micro.monospacedDigit())
+                            .foregroundStyle(DS.Colors.textSecondary)
+                            .frame(width: 34, alignment: .trailing)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .padding(.horizontal, DS.Space.xs)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: DS.Radius.xs, style: .continuous)
+                            .fill(isSelected ? slice.color.opacity(0.24) : (hoveredID == slice.id ? DS.Surface.hoverFill : .clear))
+                    )
+                }
+                .buttonStyle(.plain)
+                .onHover { h in hoveredID = h ? slice.id : nil }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func computeRanges(total: Double) -> [(slice: DSDonutSlice, start: CGFloat, end: CGFloat)] {

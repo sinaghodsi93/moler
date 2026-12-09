@@ -44,11 +44,11 @@ enum NavigationSection: String, CaseIterable, Identifiable {
 
     var accentColor: Color {
         switch self {
-        case .smartCare: return DS.Colors.magenta
+        case .smartCare: return DS.Colors.brandPrimary
         case .systemJunk: return DS.Colors.brandSecondary
-        case .historyProtection: return DS.Colors.brandPrimary
+        case .historyProtection: return DS.Colors.brandSecondary
         case .performance: return DS.Colors.warning
-        case .applications: return DS.Colors.pink
+        case .applications: return DS.Colors.coral
         case .clutter: return DS.Colors.violet
         case .spaceLens: return DS.Colors.teal
         case .systemHealth: return DS.Colors.success

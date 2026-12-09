@@ -60,10 +60,31 @@ struct MainShellView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Breathing room for macOS traffic-light buttons
-            Spacer().frame(height: 52)
+            // Subtle Moler Brand Header below macOS traffic lights
+            HStack(spacing: DS.Space.xs + 2) {
+                if let iconPath = Bundle.main.path(forResource: "MolerIcon3D", ofType: "png"),
+                   let img = NSImage(contentsOfFile: iconPath) {
+                    Image(nsImage: img)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(contentMode: .fit)
+                        .frame(width: 30, height: 30)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Moler")
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                    Text("v\(state.envInfo.version)")
+                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                        .foregroundStyle(DS.Colors.textMuted)
+                }
+                Spacer()
+            }
+            .padding(.horizontal, DS.Space.md)
+            .padding(.top, 42)
+            .padding(.bottom, DS.Space.md)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 ForEach(NavigationSection.primarySidebarItems) { section in
                     sidebarPillButton(for: section)
                 }
@@ -72,12 +93,44 @@ struct MainShellView: View {
 
             Spacer()
 
-            // Bottom pinned Settings item (CleanMyMac Assistant position)
-            VStack(alignment: .leading, spacing: DS.Space.sm) {
+            // Mini Storage Pill + Settings
+            VStack(alignment: .leading, spacing: DS.Space.xs) {
+                if let disk = state.status?.primaryDisk, let usedPct = disk.usedPercent {
+                    Button {
+                        withAnimation(DS.Motion.snappy) { state.selectedSection = .spaceLens }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text("Storage")
+                                    .font(DS.Font.micro)
+                                    .foregroundStyle(DS.Colors.textMuted)
+                                Spacer()
+                                Text("\(DS.Format.bytes(disk.freeBytes)) free")
+                                    .font(DS.Font.micro.monospacedDigit())
+                                    .foregroundStyle(DS.Colors.usage(for: usedPct))
+                            }
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(DS.Surface.track)
+                                    Capsule()
+                                        .fill(DS.Colors.usage(for: usedPct))
+                                        .frame(width: max(4, geo.size.width * CGFloat(min(1, usedPct / 100))))
+                                }
+                            }
+                            .frame(height: 4)
+                        }
+                        .padding(.horizontal, DS.Space.sm)
+                        .padding(.vertical, 9)
+                        .background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous).strokeBorder(DS.Surface.borderSubtle, lineWidth: 0.75))
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 sidebarPillButton(for: .settings)
             }
             .padding(.horizontal, DS.Space.sm)
-            .padding(.bottom, DS.Space.lg)
+            .padding(.bottom, DS.Space.md)
         }
     }
 
@@ -92,13 +145,13 @@ struct MainShellView: View {
         } label: {
             HStack(spacing: DS.Space.sm) {
                 Image(systemName: section.icon)
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.78))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isSelected ? section.accentColor : Color.white.opacity(0.72))
                     .frame(width: 22, alignment: .center)
 
                 Text(section.rawValue)
                     .font(DS.Font.sidebarItem)
-                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.84))
+                    .foregroundStyle(isSelected ? .white : Color.white.opacity(0.80))
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
@@ -106,19 +159,25 @@ struct MainShellView: View {
                 sidebarBadge(for: section)
             }
             .padding(.horizontal, DS.Space.sm + 2)
-            .padding(.vertical, 10)
+            .padding(.vertical, 9.5)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
                         .fill(DS.Surface.sidebarPill)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(section.accentColor)
+                                .frame(width: 3, height: 18)
+                                .padding(.leading, 4)
+                        }
                         .overlay(
                             RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+                                .strokeBorder(section.accentColor.opacity(0.35), lineWidth: 1)
                         )
-                        .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
+                        .shadow(color: Color.black.opacity(0.20), radius: 10, y: 4)
                 } else if isHovered {
                     RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                        .fill(Color.white.opacity(0.07))
+                        .fill(Color.white.opacity(0.06))
                 }
             }
             .contentShape(Rectangle())

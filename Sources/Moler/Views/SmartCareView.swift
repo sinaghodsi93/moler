@@ -15,62 +15,98 @@ struct SmartCareView: View {
         }
     }
 
-    // MARK: - CleanMyMac Iconic Welcome Hero Stage
+    // MARK: - Moler "CleanMyMac+" Welcome Hero Stage
 
     private var welcomeHeroStage: some View {
         ZStack {
-            VStack(spacing: 0) {
-                Spacer(minLength: 24)
+            // Top-right "Mac Pulse" live telemetry capsule (CleanMyMac+ signature)
+            VStack {
+                HStack {
+                    Spacer()
+                    if let snap = state.status {
+                        Button {
+                            withAnimation(DS.Motion.snappy) { state.selectedSection = .systemHealth }
+                        } label: {
+                            HStack(spacing: DS.Space.sm) {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(DS.Colors.health(for: snap.healthScore ?? 85))
+                                        .frame(width: 7, height: 7)
+                                    Text("Health \(snap.healthScore ?? 0)")
+                                        .font(DS.Font.captionStrong.monospacedDigit())
+                                }
+                                Rectangle().fill(Color.white.opacity(0.16)).frame(width: 1, height: 12)
+                                if let cpu = snap.cpu?.usage {
+                                    Text(String(format: "CPU %.0f%%", cpu))
+                                        .font(DS.Font.caption.monospacedDigit())
+                                        .foregroundStyle(DS.Colors.textSecondary)
+                                }
+                                if let mem = snap.memory?.usedPercent {
+                                    Text(String(format: "RAM %.0f%%", mem))
+                                        .font(DS.Font.caption.monospacedDigit())
+                                        .foregroundStyle(DS.Colors.textSecondary)
+                                }
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, DS.Space.sm + 2)
+                            .padding(.vertical, 7)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                            .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, DS.Space.lg)
+                .padding(.horizontal, DS.Space.xl)
+                Spacer()
+            }
 
-                // Hero 3D Moler Sculpture
+            VStack(spacing: 0) {
+                Spacer(minLength: 42)
+
                 DSMolerHeroArtwork(
                     pose: .sweeping,
                     size: 214,
-                    glowColor: DS.Colors.magenta
+                    glowColor: DS.Colors.brandPrimary
                 )
-                .padding(.bottom, DS.Space.md)
+                .padding(.bottom, DS.Space.sm)
 
                 Text("Welcome back!")
                     .font(DS.Font.heroTitle)
                     .foregroundStyle(.white)
 
-                Text("Start with a quick and extensive scan of your Mac.")
+                Text("One intelligent sweep across caches, maintenance, installers & dev clutter.")
                     .font(DS.Font.heroSubtitle)
                     .foregroundStyle(DS.Colors.textSecondary)
                     .padding(.top, DS.Space.xs)
 
-                // Subtle, airy live Mac status pills
-                if let snap = state.status {
-                    HStack(spacing: DS.Space.xs) {
-                        if let score = snap.healthScore {
-                            DSStatusPill(text: "Health \(score)", color: DS.Colors.health(for: score), icon: "heart.fill")
-                        }
-                        if let disk = snap.primaryDisk {
-                            DSStatusPill(text: "\(DS.Format.bytes(disk.freeBytes)) free", color: DS.Colors.brandSecondary, icon: "internaldrive.fill")
-                        }
-                        if let model = snap.hardware?.model {
-                            DSStatusPill(text: model, color: Color.white.opacity(0.55), icon: "laptopcomputer")
-                        }
+                Spacer(minLength: 18)
+
+                // Symmetrical Orbital Command Arc: Satellite — Circular Scan Orb — Satellite
+                HStack(spacing: DS.Space.lg) {
+                    satelliteQuickButton(title: "Space Lens", icon: "magnifyingglass.circle.fill", accent: DS.Colors.teal) {
+                        withAnimation(DS.Motion.snappy) { state.selectedSection = .spaceLens }
                     }
-                    .padding(.top, DS.Space.md)
-                }
 
-                Spacer(minLength: 20)
+                    DSCircularActionOrb(
+                        title: "Scan",
+                        subtitle: "Smart Care",
+                        section: .smartCare,
+                        isLoading: state.isSmartScanning
+                    ) {
+                        Task { await state.runSmartScan() }
+                    }
 
-                // Signature glowing circular Scan orb
-                DSCircularActionOrb(
-                    title: "Scan",
-                    section: .smartCare,
-                    isLoading: state.isSmartScanning
-                ) {
-                    Task { await state.runSmartScan() }
+                    satelliteQuickButton(title: "App Slimmer", icon: "scissors", accent: DS.Colors.coral) {
+                        withAnimation(DS.Motion.snappy) { state.selectedSection = .applications }
+                    }
                 }
                 .padding(.bottom, DS.Space.md)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, DS.Space.page)
 
-            // Bottom-right subtle brand credit (CleanMyMac "by MacPaw" slot)
+            // Bottom corner utilities
             VStack {
                 Spacer()
                 HStack {
@@ -87,13 +123,13 @@ struct SmartCareView: View {
                             }
                             .padding(.horizontal, DS.Space.sm)
                             .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.08), in: Capsule())
+                            .background(Color.white.opacity(0.07), in: Capsule())
                             .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
                     }
                     Spacer()
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Text("powered by")
                             .foregroundStyle(DS.Colors.textMuted)
                         Text("Mole v\(state.envInfo.version)")
@@ -103,9 +139,27 @@ struct SmartCareView: View {
                     .font(DS.Font.caption)
                 }
                 .padding(.horizontal, DS.Space.xl)
-                .padding(.bottom, DS.Space.lg)
+                .padding(.bottom, DS.Space.md)
             }
         }
+    }
+
+    private func satelliteQuickButton(title: String, icon: String, accent: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: DS.Space.xs) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accent)
+                Text(title)
+                    .font(DS.Font.captionStrong)
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, DS.Space.md)
+            .padding(.vertical, 9)
+            .background(Color.white.opacity(0.08), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Active Scanning Stage
@@ -114,7 +168,7 @@ struct SmartCareView: View {
         VStack(spacing: DS.Space.lg) {
             Spacer()
             DSScanRadarPulse(
-                accent: DS.Colors.magenta,
+                accent: DS.Colors.brandPrimary,
                 icon: "sparkles",
                 title: "Scanning your Mac...",
                 subtitle: state.smartScanStep,
@@ -138,7 +192,7 @@ struct SmartCareView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: DS.Space.lg) {
                 // Summary Hero Card
-                DSTokenCard(padding: DS.Space.xl, accentGlow: DS.Colors.magenta) {
+                DSTokenCard(padding: DS.Space.xl, accentGlow: DS.Colors.brandPrimary) {
                     HStack(spacing: DS.Space.xl) {
                         DSVisualRingGauge(
                             progress: Double(score) / 100.0,
@@ -168,7 +222,7 @@ struct SmartCareView: View {
                                 } label: {
                                     Label("Review Cleanup", systemImage: "sparkles")
                                 }
-                                .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.magenta, compact: true))
+                                .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary, compact: true))
 
                                 Button {
                                     Task { await state.runSmartScan() }

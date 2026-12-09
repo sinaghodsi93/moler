@@ -60,11 +60,22 @@ struct SystemHealthView: View {
                 )
 
                 VStack(alignment: .leading, spacing: DS.Space.xs) {
-                    Text(snap.hardware?.model ?? snap.host ?? "Mac")
+                    let displayTitle = [snap.hardware?.model, snap.host].compactMap { $0 }.first(where: { !$0.isEmpty }) ?? "Mac"
+                    let specParts = [snap.hardware?.cpuModel, snap.hardware?.totalRAM, snap.hardware?.osVersion]
+                        .compactMap { $0 }
+                        .filter { !$0.isEmpty }
+
+                    Text(displayTitle)
                         .font(DS.Font.pageTitle)
-                    Text("\(snap.hardware?.cpuModel ?? "") · \(snap.hardware?.totalRAM ?? "") · \(snap.hardware?.osVersion ?? "")")
-                        .font(DS.Font.body)
-                        .foregroundStyle(DS.Colors.textSecondary)
+                    if !specParts.isEmpty {
+                        Text(specParts.joined(separator: " · "))
+                            .font(DS.Font.body)
+                            .foregroundStyle(DS.Colors.textSecondary)
+                    } else if let platform = snap.platform, !platform.isEmpty {
+                        Text(platform)
+                            .font(DS.Font.body)
+                            .foregroundStyle(DS.Colors.textSecondary)
+                    }
 
                     HStack(spacing: DS.Space.xs) {
                         if let uptime = snap.uptime {
@@ -152,7 +163,7 @@ struct SystemHealthView: View {
                             .font(DS.Font.sectionTitle)
                             .foregroundStyle(DS.Colors.brandPrimary)
                         Spacer()
-                        if let pressure = snap.memory?.pressure {
+                        if let pressure = snap.memory?.pressure, !pressure.isEmpty {
                             DSStatusPill(
                                 text: pressure.capitalized,
                                 color: pressure.lowercased() == "normal" ? DS.Colors.success : DS.Colors.warning
@@ -165,16 +176,22 @@ struct SystemHealthView: View {
                         let cached = Double(mem.cached ?? 0)
                         let avail = Double(mem.available ?? 0)
                         let activeApp = max(0, used - cached)
-                        let memSlices: [DSDonutSlice] = [
-                            DSDonutSlice(id: "active", label: "Active & Wired", value: activeApp, valueText: DS.Format.bytes(Int64(activeApp)), color: DS.Colors.brandPrimary),
-                            DSDonutSlice(id: "cached", label: "Cached Files", value: cached, valueText: DS.Format.bytes(Int64(cached)), color: DS.Colors.brandSecondary),
-                            DSDonutSlice(id: "avail", label: "Available", value: avail, valueText: DS.Format.bytes(Int64(avail)), color: DS.Colors.success)
-                        ]
+                        let memSlices: [DSDonutSlice] = {
+                            var list = [
+                                DSDonutSlice(id: "active", label: "Active & Wired", value: activeApp, valueText: DS.Format.bytes(Int64(activeApp)), color: DS.Colors.brandPrimary)
+                            ]
+                            if cached > 0 {
+                                list.append(DSDonutSlice(id: "cached", label: "Cached Files", value: cached, valueText: DS.Format.bytes(Int64(cached)), color: DS.Colors.brandSecondary))
+                            }
+                            list.append(DSDonutSlice(id: "avail", label: "Available", value: avail, valueText: DS.Format.bytes(Int64(avail)), color: DS.Colors.success))
+                            return list
+                        }()
 
                         DSDonutChartView(
                             slices: memSlices,
                             centerTitle: String(format: "%.0f%%", mem.usedPercent ?? 0),
-                            centerSubtitle: DS.Format.bytes(mem.total ?? 0)
+                            centerSubtitle: DS.Format.bytes(mem.total ?? 0),
+                            verticalLayout: true
                         )
 
                         Divider()

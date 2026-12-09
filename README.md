@@ -66,4 +66,4 @@ Every screen, card, spacing, radius, color, typography token, chart, and motion 
 ## Credits & License
 
 - Powered by the open-source [Mole CLI (`tw93/mole`)](https://github.com/tw93/mole).
-- Licensed under the [MIT License](LICENSE).
+- Licensed under the [GNU General Public License v3.0 (GPL-3.0-or-later)](LICENSE), matching Mole CLI.

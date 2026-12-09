@@ -63,6 +63,25 @@ struct SettingsView: View {
                         }
 
                         if prefs.showMenuBarExtra {
+                            Divider()
+
+                            HStack(spacing: DS.Space.md) {
+                                settingIcon("macwindow.on.rectangle", color: DS.Colors.teal)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Keep Running in Menu Bar When Window Closes")
+                                        .font(DS.Font.bodyStrong)
+                                    Text("Closing the window (⌘W / Red button) hides it while Moler stays active in the menu bar. Use ⌘Q or Quit Moler to exit completely.")
+                                        .font(DS.Font.caption)
+                                        .foregroundStyle(DS.Colors.textSecondary)
+                                }
+                                Spacer()
+                                Toggle("", isOn: $prefs.keepRunningInMenuBarOnClose)
+                                    .labelsHidden()
+                                    .toggleStyle(.switch)
+                            }
+
+                            Divider()
+
                             HStack(spacing: DS.Space.md) {
                                 settingIcon("gauge.with.dots.needle.67percent", color: DS.Colors.brandPrimary)
                                 VStack(alignment: .leading, spacing: 2) {

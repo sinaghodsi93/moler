@@ -58,18 +58,21 @@ struct SpaceLensView: View {
                 .frame(maxWidth: 480)
                 .padding(.top, DS.Space.xs)
 
-            HStack(spacing: DS.Space.xs) {
-                quickLocationPill(title: "Home", icon: "house.fill", path: NSHomeDirectory())
-                quickLocationPill(title: "Applications", icon: "square.grid.2x2.fill", path: "/Applications")
-                quickLocationPill(title: "Downloads", icon: "arrow.down.circle.fill", path: "\(NSHomeDirectory())/Downloads")
-                quickLocationPill(title: "Library", icon: "books.vertical.fill", path: "\(NSHomeDirectory())/Library")
-                Button {
-                    pickCustomFolder()
-                } label: {
-                    Label("Choose Folder...", systemImage: "folder.badge.plus")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.Space.xs) {
+                    quickLocationPill(title: "Home", icon: "house.fill", path: NSHomeDirectory())
+                    quickLocationPill(title: "Applications", icon: "square.grid.2x2.fill", path: "/Applications")
+                    quickLocationPill(title: "Downloads", icon: "arrow.down.circle.fill", path: "\(NSHomeDirectory())/Downloads")
+                    quickLocationPill(title: "Library", icon: "books.vertical.fill", path: "\(NSHomeDirectory())/Library")
+                    Button {
+                        pickCustomFolder()
+                    } label: {
+                        Label("Choose Folder...", systemImage: "folder.badge.plus")
+                    }
+                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
                 }
-                .buttonStyle(DSSecondaryButtonStyle(compact: true))
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.top, DS.Space.lg)
 
             Spacer(minLength: 20)
@@ -195,6 +198,8 @@ struct SpaceLensView: View {
                                 .font(DS.Font.displayMetric)
                                 .monospacedDigit()
                                 .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
 
                         if !treemapItems.isEmpty {
@@ -276,6 +281,8 @@ struct SpaceLensView: View {
                                         Text(DS.Format.bytes(file.size))
                                             .font(DS.Font.captionStrong.monospacedDigit())
                                             .foregroundStyle(DS.Colors.warning)
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
                                             .frame(minWidth: 68, alignment: .trailing)
 
                                         Button { state.revealInFinder(file.path) } label: {
@@ -334,6 +341,8 @@ struct SpaceLensView: View {
                         Text(crumb.name)
                             .font(idx == crumbs.count - 1 ? DS.Font.captionStrong : DS.Font.caption)
                             .foregroundStyle(idx == crumbs.count - 1 ? .white : DS.Colors.textSecondary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .buttonStyle(.plain)
                 }
@@ -352,6 +361,8 @@ struct SpaceLensView: View {
         } label: {
             Label(title, systemImage: icon)
                 .font(DS.Font.captionStrong)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, DS.Space.sm)
                 .padding(.vertical, 7)
                 .background(Capsule().fill(isActive ? Color.white.opacity(0.22) : Color.white.opacity(0.10)))
@@ -384,9 +395,13 @@ struct SpaceLensView: View {
                     Text(String(format: "%.1f%%", pct * 100))
                         .font(DS.Font.micro.monospacedDigit())
                         .foregroundStyle(DS.Colors.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     Text(DS.Format.bytes(entry.size))
                         .font(DS.Font.bodyStrong.monospacedDigit())
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                         .frame(minWidth: 74, alignment: .trailing)
                 }
                 GeometryReader { geo in

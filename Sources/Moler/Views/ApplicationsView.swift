@@ -207,6 +207,8 @@ struct ApplicationsView: View {
                                     Text(app.displaySize)
                                         .font(DS.Font.captionStrong.monospacedDigit())
                                         .foregroundStyle(isSelected ? NavigationSection.applications.accentColor : DS.Colors.textSecondary)
+                                        .lineLimit(1)
+                                        .fixedSize(horizontal: true, vertical: false)
                                 }
 
                                 // Visual size proportion bar
@@ -242,6 +244,7 @@ struct ApplicationsView: View {
                     HStack {
                         Text("\(checkedAppIDs.count) app(s) checked")
                             .font(DS.Font.bodyStrong)
+                            .lineLimit(1)
                         Spacer()
                         Button("Clear") { checkedAppIDs.removeAll() }
                             .buttonStyle(DSSecondaryButtonStyle(compact: true))
@@ -310,13 +313,18 @@ struct ApplicationsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(app.name)
                                 .font(DS.Font.sectionTitle)
+                                .lineLimit(1)
                             Text(app.bundleId)
                                 .font(DS.Font.monoSmall)
                                 .foregroundStyle(DS.Colors.textSecondary)
-                            HStack(spacing: DS.Space.xs) {
-                                DSStatusPill(text: app.displaySize, color: NavigationSection.applications.accentColor)
-                                DSStatusPill(text: app.source, color: app.isHomebrew ? DS.Colors.warning : DS.Colors.slate)
-                                DSStatusPill(text: permanentDelete ? "Permanent" : "Safe Trash", color: permanentDelete ? DS.Colors.danger : DS.Colors.success)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: DS.Space.xs) {
+                                    DSStatusPill(text: app.displaySize, color: NavigationSection.applications.accentColor)
+                                    DSStatusPill(text: app.source, color: app.isHomebrew ? DS.Colors.warning : DS.Colors.slate)
+                                    DSStatusPill(text: permanentDelete ? "Permanent" : "Safe Trash", color: permanentDelete ? DS.Colors.danger : DS.Colors.success)
+                                }
                             }
                         }
                         Spacer()
@@ -349,7 +357,7 @@ struct ApplicationsView: View {
                             .foregroundStyle(DS.Colors.textSecondary)
                     }
 
-                    Toggle("Skip macOS Trash (Permanent rm -rf)", isOn: $permanentDelete)
+                    Toggle("Delete immediately (skip Trash — cannot be undone)", isOn: $permanentDelete)
                         .font(DS.Font.caption)
                         .toggleStyle(.switch)
 
@@ -454,31 +462,33 @@ struct ApplicationsView: View {
                                 .font(DS.Font.caption)
                                 .foregroundStyle(DS.Colors.textSecondary)
 
-                            HStack(spacing: DS.Space.xs) {
-                                Button {
-                                    Task { await state.scanSlimCandidates() }
-                                } label: {
-                                    Label(state.isScanningSlim ? "Scanning..." : "Scan Universal Apps", systemImage: "magnifyingglass")
-                                }
-                                .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                                .disabled(state.isScanningSlim || state.isSlimming)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: DS.Space.xs) {
+                                    Button {
+                                        Task { await state.scanSlimCandidates() }
+                                    } label: {
+                                        Label(state.isScanningSlim ? "Scanning..." : "Scan Universal Apps", systemImage: "magnifyingglass")
+                                    }
+                                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                                    .disabled(state.isScanningSlim || state.isSlimming)
 
-                                Button("Select All Eligible") {
-                                    selectedSlimPaths = Set(state.slimCandidates.filter { !$0.isRunning }.map(\.path))
-                                }
-                                .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                                .disabled(state.slimCandidates.isEmpty)
+                                    Button("Select All Eligible") {
+                                        selectedSlimPaths = Set(state.slimCandidates.filter { !$0.isRunning }.map(\.path))
+                                    }
+                                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                                    .disabled(state.slimCandidates.isEmpty)
 
-                                Button {
-                                    showSlimConfirm = true
-                                } label: {
-                                    Label(
-                                        selectedBytes > 0 ? "Slim Selected (\(DS.Format.bytes(selectedBytes)))" : "Slim Selected",
-                                        systemImage: "scissors"
-                                    )
+                                    Button {
+                                        showSlimConfirm = true
+                                    } label: {
+                                        Label(
+                                            selectedBytes > 0 ? "Slim Selected (\(DS.Format.bytes(selectedBytes)))" : "Slim Selected",
+                                            systemImage: "scissors"
+                                        )
+                                    }
+                                    .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.applications.accentColor, compact: true))
+                                    .disabled(selectedSlimPaths.isEmpty || state.isSlimming)
                                 }
-                                .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.applications.accentColor, compact: true))
-                                .disabled(selectedSlimPaths.isEmpty || state.isSlimming)
                             }
                             .padding(.top, DS.Space.xxs)
                         }
@@ -546,6 +556,7 @@ struct ApplicationsView: View {
                                         HStack(spacing: DS.Space.xs) {
                                             Text(candidate.name)
                                                 .font(DS.Font.bodyStrong)
+                                                .lineLimit(1)
                                             if candidate.isRunning {
                                                 DSStatusPill(text: "Running — quit to slim", color: DS.Colors.warning)
                                             } else {
@@ -555,6 +566,8 @@ struct ApplicationsView: View {
                                             Text("Reclaim \(candidate.formattedSize)")
                                                 .font(DS.Font.bodyStrong.monospacedDigit())
                                                 .foregroundStyle(NavigationSection.applications.accentColor)
+                                                .lineLimit(1)
+                                                .fixedSize(horizontal: true, vertical: false)
                                         }
 
                                         GeometryReader { geo in

@@ -48,6 +48,8 @@ struct SmartCareView: View {
                                 }
                             }
                             .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, DS.Space.sm + 2)
                             .padding(.vertical, 7)
                             .background(Color.white.opacity(0.08), in: Capsule())
@@ -120,7 +122,9 @@ struct SmartCareView: View {
                                 Text("Grant Full Disk Access")
                                     .font(DS.Font.captionStrong)
                                     .foregroundStyle(DS.Colors.textSecondary)
+                                    .lineLimit(1)
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, DS.Space.sm)
                             .padding(.vertical, 6)
                             .background(Color.white.opacity(0.07), in: Capsule())
@@ -137,6 +141,8 @@ struct SmartCareView: View {
                             .foregroundStyle(DS.Colors.textSecondary)
                     }
                     .font(DS.Font.caption)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 }
                 .padding(.horizontal, DS.Space.xl)
                 .padding(.bottom, DS.Space.md)
@@ -153,7 +159,9 @@ struct SmartCareView: View {
                 Text(title)
                     .font(DS.Font.captionStrong)
                     .foregroundStyle(.white)
+                    .lineLimit(1)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, DS.Space.md)
             .padding(.vertical, 9)
             .background(Color.white.opacity(0.08), in: Capsule())
@@ -205,13 +213,22 @@ struct SmartCareView: View {
                         )
 
                         VStack(alignment: .leading, spacing: DS.Space.xs) {
-                            Text("Smart Care Complete")
-                                .font(DS.Font.pageTitle)
-                                .foregroundStyle(.white)
+                            HStack(spacing: DS.Space.sm) {
+                                Text("Smart Care Complete")
+                                    .font(DS.Font.pageTitle)
+                                    .foregroundStyle(.white)
+                                if let completedAt = state.smartScanCompletedAt {
+                                    DSStatusPill(
+                                        text: "Checked \(completedAt.formatted(date: .omitted, time: .shortened))",
+                                        color: DS.Colors.slate,
+                                        icon: "clock"
+                                    )
+                                }
+                            }
                             Text(
                                 totalReclaimable > 0
                                     ? "Found \(DS.Format.bytes(totalReclaimable)) of safe reclaimable space across junk caches, installers & dev artifacts."
-                                    : "Your Mac looks clean and healthy! Review individual care modules below."
+                                    : "Checked caches, 19 maintenance routines, installers & dev folders — nothing significant to clean."
                             )
                             .font(DS.Font.body)
                             .foregroundStyle(DS.Colors.textSecondary)
@@ -247,10 +264,20 @@ struct SmartCareView: View {
                     )
 
                     let appliedCount = state.optimizeTasks.filter { $0.lastOutcome == .applied }.count
+                    let attentionCount = state.optimizeTasks.filter { $0.lastOutcome == .attention || $0.lastOutcome == .failed }.count
+                    let checkedCount = state.optimizeTasks.filter { $0.lastOutcome != .idle && $0.lastOutcome != .skipped }.count
+                    let perfMetric: String = {
+                        if attentionCount > 0 { return "\(attentionCount) Attention" }
+                        if appliedCount > 0 { return "\(appliedCount) Ready" }
+                        if checkedCount > 0 { return "\(checkedCount) Optimal" }
+                        return "Not Checked"
+                    }()
                     careResultCard(
                         section: .performance,
-                        metric: appliedCount > 0 ? "\(appliedCount) Ready" : "Optimal",
-                        detail: "19 macOS maintenance routines checked",
+                        metric: perfMetric,
+                        detail: checkedCount > 0
+                            ? "\(checkedCount) of \(state.optimizeTasks.count) macOS maintenance routines checked"
+                            : "Run a preview in Performance to inspect all 19 routines",
                         cta: "Open Performance"
                     )
 
@@ -299,15 +326,21 @@ struct SmartCareView: View {
                             Text(section.rawValue)
                                 .font(DS.Font.cardTitle)
                                 .foregroundStyle(.white)
+                                .lineLimit(1)
                             Text(section.subtitle)
                                 .font(DS.Font.caption)
                                 .foregroundStyle(DS.Colors.textSecondary)
+                                .lineLimit(1)
                         }
-                        Spacer()
+                        Spacer(minLength: DS.Space.xs)
                         Text(metric)
                             .font(DS.Font.metricMedium)
                             .monospacedDigit()
                             .foregroundStyle(section.accentColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .layoutPriority(1)
                     }
 
                     Text(detail)
@@ -357,6 +390,8 @@ struct SmartCareView: View {
                     Text("\(DS.Format.bytes(disk.used ?? 0)) of \(DS.Format.bytes(disk.total ?? 0))")
                         .font(DS.Font.captionStrong.monospacedDigit())
                         .foregroundStyle(DS.Colors.textSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 DSSegmentedStorageBar(items: items, totalValue: total)
             }

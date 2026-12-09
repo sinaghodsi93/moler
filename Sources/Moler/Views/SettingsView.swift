@@ -11,7 +11,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: DS.Space.lg) {
                 DSPageHeader(
                     title: "Settings",
-                    subtitle: "Control startup behavior, Menu Bar telemetry, appearance, safety defaults, Touch ID, and the Mole CLI engine.",
+                    subtitle: "Control startup behavior, Menu Bar telemetry, safety defaults, Touch ID, and the Mole cleaning engine.",
                     icon: NavigationSection.settings.icon,
                     accent: NavigationSection.settings.accentColor
                 ) {
@@ -103,32 +103,11 @@ struct SettingsView: View {
                     }
                 }
 
-                // 2. Appearance & Live Monitoring
+                // 2. Live Monitoring
                 DSTokenCard(padding: DS.Space.lg) {
                     VStack(alignment: .leading, spacing: DS.Space.md) {
-                        Label("Appearance & Telemetry", systemImage: "paintbrush.fill")
+                        Label("Live Telemetry", systemImage: "waveform.path.ecg")
                             .font(DS.Font.sectionTitle)
-
-                        HStack(spacing: DS.Space.md) {
-                            settingIcon("circle.lefthalf.filled", color: DS.Colors.violet)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("App Theme")
-                                    .font(DS.Font.bodyStrong)
-                                Text("Match macOS appearance or force Light / Dark mode.")
-                                    .font(DS.Font.caption)
-                                    .foregroundStyle(DS.Colors.textSecondary)
-                            }
-                            Spacer()
-                            Picker("", selection: $prefs.appearanceMode) {
-                                ForEach(AppAppearanceMode.allCases) { mode in
-                                    Text(mode.rawValue).tag(mode)
-                                }
-                            }
-                            .pickerStyle(.segmented)
-                            .frame(width: 210)
-                        }
-
-                        Divider()
 
                         HStack(spacing: DS.Space.md) {
                             settingIcon("waveform.path.ecg", color: DS.Colors.success)
@@ -304,8 +283,12 @@ struct SettingsView: View {
 
                         if state.envInfo.isInstalled {
                             HStack {
-                                Text("Engine Location").font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
-                                Spacer()
+                                Text("Engine Location")
+                                    .font(DS.Font.caption)
+                                    .foregroundStyle(DS.Colors.textSecondary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                Spacer(minLength: DS.Space.md)
                                 Text(state.envInfo.isBundled ? "Built-in (Moler.app)" : state.envInfo.binaryPath)
                                     .font(DS.Font.mono)
                                     .lineLimit(1)

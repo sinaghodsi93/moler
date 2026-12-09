@@ -388,6 +388,8 @@ struct DSPageHeader<Trailing: View>: View {
                 Text(title)
                     .font(DS.Font.pageTitle)
                     .foregroundStyle(DS.Colors.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 Text(subtitle)
                     .font(DS.Font.body)
                     .foregroundStyle(DS.Colors.textSecondary)
@@ -397,6 +399,8 @@ struct DSPageHeader<Trailing: View>: View {
             Spacer(minLength: DS.Space.md)
 
             trailing()
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
         }
     }
 }
@@ -562,11 +566,15 @@ struct DSVisualRingGauge: View {
                     .font(.system(size: size * 0.25, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                    .frame(maxWidth: size * 0.72)
                 Text(labelText)
                     .font(.system(size: max(9.5, size * 0.095), weight: .semibold))
                     .foregroundStyle(color)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                    .minimumScaleFactor(0.8)
                     .frame(maxWidth: size * 0.68)
             }
         }
@@ -691,6 +699,9 @@ struct DSDonutChartView: View {
                         .font(DS.Font.metricMedium)
                         .monospacedDigit()
                         .foregroundStyle(active.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(maxWidth: size * 0.68)
                     Text(active.label)
                         .font(DS.Font.micro)
                         .foregroundStyle(DS.Colors.textSecondary)
@@ -701,9 +712,15 @@ struct DSDonutChartView: View {
                         .font(DS.Font.metricMedium)
                         .monospacedDigit()
                         .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(maxWidth: size * 0.68)
                     Text(centerSubtitle)
                         .font(DS.Font.caption)
                         .foregroundStyle(DS.Colors.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(maxWidth: size * 0.66)
                 }
             }
         }
@@ -821,10 +838,13 @@ struct DSSegmentedStorageBar: View {
                             Text(item.label)
                                 .font(DS.Font.captionStrong)
                                 .foregroundStyle(.white)
+                                .lineLimit(1)
                             Text(item.valueText)
                                 .font(DS.Font.caption.monospacedDigit())
                                 .foregroundStyle(DS.Colors.textSecondary)
+                                .lineLimit(1)
                         }
+                        .fixedSize(horizontal: true, vertical: false)
                     }
                 }
             }

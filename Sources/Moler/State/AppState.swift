@@ -206,26 +206,39 @@ final class AppState {
         }
     }
 
+    func refreshStatusNow() async {
+        guard envInfo.isInstalled else { return }
+        if let snap = try? await MoleService.fetchStatusSnapshot(binaryPath: envInfo.binaryPath) {
+            ingestStatusSnapshot(snap)
+        }
+    }
+
+    private func performCompletionHaptic() {
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+    }
+
     // MARK: - Smart Care
 
     func runSmartScan() async {
         guard envInfo.isInstalled, !isSmartScanning else { return }
         isSmartScanning = true
-        smartScanStep = "Scanning system caches & junk..."
+        smartScanStep = "Step 1 of 3 · Scanning system caches & leftovers..."
 
         await scanSystemJunk(includeSystem: false)
 
-        smartScanStep = "Checking system performance & maintenance..."
+        smartScanStep = "Step 2 of 3 · Checking 19 macOS maintenance routines..."
         await runOptimize(dryRun: true)
 
-        smartScanStep = "Finding leftover installers & build artifacts..."
+        smartScanStep = "Step 3 of 3 · Finding leftover installers & project artifacts..."
         async let instScan: () = scanInstallers()
         async let purgeScan: () = scanPurgeArtifacts()
         _ = await (instScan, purgeScan)
 
+        await refreshStatusNow()
         smartScanCompletedAt = Date()
         smartScanStep = ""
         isSmartScanning = false
+        performCompletionHaptic()
         showToast("Smart Care scan complete")
     }
 
@@ -273,8 +286,11 @@ final class AppState {
             }
             cleanLastSummary = summary
             cleanPreview = nil
+            performCompletionHaptic()
             showToast(summary.succeeded ? "Cleanup complete: \(summary.removedText)" : "Cleanup finished with warnings")
-            await refreshHistory()
+            async let histRefresh: () = refreshHistory()
+            async let statusRefresh: () = refreshStatusNow()
+            _ = await (histRefresh, statusRefresh)
         } catch {
             cleanError = error.localizedDescription
         }
@@ -496,8 +512,11 @@ final class AppState {
                     ? "Permanently uninstalled \(apps.count) app(s)"
                     : "Moved \(apps.count) app(s) and leftovers to Trash"
                 uninstallBannerMessage = msg
+                performCompletionHaptic()
                 showToast(msg)
-                await refreshHistory()
+                async let histRefresh: () = refreshHistory()
+                async let statusRefresh: () = refreshStatusNow()
+                _ = await (histRefresh, statusRefresh)
             } else {
                 uninstallBannerMessage = "Uninstall completed with warnings — check details below."
             }
@@ -536,9 +555,12 @@ final class AppState {
             }
             if res.exitCode == 0 {
                 slimBannerMessage = "Slimmed \(candidates.count) app(s). Originals moved to Trash."
+                performCompletionHaptic()
                 showToast("Universal apps slimmed successfully")
                 await scanSlimCandidates()
-                await refreshHistory()
+                async let histRefresh: () = refreshHistory()
+                async let statusRefresh: () = refreshStatusNow()
+                _ = await (histRefresh, statusRefresh)
             } else {
                 slimBannerMessage = "Some apps were skipped (quit running apps and retry)."
                 await scanSlimCandidates()
@@ -603,7 +625,9 @@ final class AppState {
         let freedStr = ByteCountFormatter.string(fromByteCount: res.freedBytes, countStyle: .file)
         let msg = "Moved \(res.removedCount) installer(s) to Trash (\(freedStr))"
         installerBannerMessage = msg
+        performCompletionHaptic()
         showToast(msg)
+        await refreshStatusNow()
     }
 
     func scanPurgeArtifacts() async {
@@ -630,7 +654,9 @@ final class AppState {
         let freedStr = ByteCountFormatter.string(fromByteCount: res.freedBytes, countStyle: .file)
         let msg = "Moved \(res.removedCount) build artifact folder(s) to Trash (\(freedStr))"
         purgeBannerMessage = msg
+        performCompletionHaptic()
         showToast(msg)
+        await refreshStatusNow()
     }
 
     // MARK: - History, Whitelist, Touch ID, Updates

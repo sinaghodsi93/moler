@@ -39,6 +39,7 @@ struct MainShellView: View {
                         Text(toast)
                             .font(DS.Font.bodyStrong)
                             .foregroundStyle(.white)
+                            .lineLimit(2)
                     }
                     .padding(.horizontal, DS.Space.md)
                     .padding(.vertical, DS.Space.sm - 2)
@@ -74,7 +75,7 @@ struct MainShellView: View {
                     Text("Moler")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.4"
+                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.5"
                     Text("v\(appVersion)")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(DS.Colors.textMuted)
@@ -105,10 +106,13 @@ struct MainShellView: View {
                                 Text("Storage")
                                     .font(DS.Font.micro)
                                     .foregroundStyle(DS.Colors.textMuted)
+                                    .lineLimit(1)
                                 Spacer()
                                 Text("\(DS.Format.bytes(disk.freeBytes)) free")
                                     .font(DS.Font.micro.monospacedDigit())
                                     .foregroundStyle(DS.Colors.usage(for: usedPct))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {

@@ -8,6 +8,7 @@ struct SystemJunkView: View {
     @State private var expandedCategories: Set<String> = []
     @State private var showCleanConfirmation: Bool = false
     @State private var selectedExternalVolume: String? = nil
+    @State private var showScanOptions: Bool = false
 
     var body: some View {
         Group {
@@ -66,32 +67,68 @@ struct SystemJunkView: View {
                 .frame(maxWidth: 500)
                 .padding(.top, DS.Space.xs)
 
-            // Subtle glass option pills
-            HStack(spacing: DS.Space.sm) {
-                Toggle(isOn: $bindableState.cleanIncludeSystem) {
-                    Text("Include System Caches (Admin)")
-                        .font(DS.Font.captionStrong)
-                        .foregroundStyle(.white)
-                }
-                .toggleStyle(.switch)
-                .padding(.horizontal, DS.Space.sm + 2)
-                .padding(.vertical, 7)
-                .background(Color.white.opacity(0.09), in: Capsule())
-                .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
-
-                if let vol = selectedExternalVolume {
-                    HStack(spacing: 6) {
-                        DSStatusPill(text: URL(fileURLWithPath: vol).lastPathComponent, color: DS.Colors.brandSecondary, icon: "externaldrive.fill")
-                        Button("Clear") { selectedExternalVolume = nil }
-                            .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                    }
-                } else {
+            // Progressive disclosure: keep defaults calm, reveal Admin & External Drive on click,
+            // and always keep active non-default options visible so nothing changes the scan silently.
+            VStack(spacing: DS.Space.sm) {
+                HStack(spacing: DS.Space.xs) {
                     Button {
-                        pickExternalVolume()
+                        withAnimation(DS.Motion.snappy) { showScanOptions.toggle() }
                     } label: {
-                        Label("External Drive...", systemImage: "externaldrive")
+                        HStack(spacing: 6) {
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 11.5, weight: .semibold))
+                            Text("Scan Options")
+                                .font(DS.Font.captionStrong)
+                            Image(systemName: showScanOptions ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9.5, weight: .bold))
+                                .foregroundStyle(DS.Colors.textSecondary)
+                        }
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, DS.Space.sm + 2)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(showScanOptions ? 0.14 : 0.08), in: Capsule())
+                        .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
                     }
-                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                    .buttonStyle(.plain)
+
+                    if state.cleanIncludeSystem {
+                        DSStatusPill(text: "Admin Caches On", color: DS.Colors.brandSecondary, icon: "lock.shield")
+                    }
+                    if let vol = selectedExternalVolume {
+                        DSStatusPill(text: URL(fileURLWithPath: vol).lastPathComponent, color: DS.Colors.teal, icon: "externaldrive.fill")
+                    }
+                }
+
+                if showScanOptions {
+                    HStack(spacing: DS.Space.sm) {
+                        Toggle(isOn: $bindableState.cleanIncludeSystem) {
+                            Text("Include System Caches (Admin)")
+                                .font(DS.Font.captionStrong)
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                        }
+                        .toggleStyle(.switch)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, DS.Space.sm + 2)
+                        .padding(.vertical, 7)
+                        .background(Color.white.opacity(0.09), in: Capsule())
+                        .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
+
+                        if selectedExternalVolume != nil {
+                            Button("Clear Drive") { selectedExternalVolume = nil }
+                                .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                        } else {
+                            Button {
+                                pickExternalVolume()
+                            } label: {
+                                Label("External Drive...", systemImage: "externaldrive")
+                            }
+                            .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                        }
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
             .padding(.top, DS.Space.lg)
@@ -346,6 +383,7 @@ struct SystemJunkView: View {
                                 Text(group.name)
                                     .font(DS.Font.cardTitle)
                                     .foregroundStyle(.white)
+                                    .lineLimit(1)
                                 DSStatusPill(text: "\(group.items.count) items", color: color)
                             }
                             GeometryReader { geo in
@@ -364,6 +402,8 @@ struct SystemJunkView: View {
                         Text(DS.Format.bytes(group.nonOverlappingBytes))
                             .font(DS.Font.cardTitle.monospacedDigit())
                             .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
 
                         Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                             .font(.system(size: 11, weight: .bold))
@@ -408,7 +448,9 @@ struct SystemJunkView: View {
                                 Text(item.sizeText)
                                     .font(DS.Font.captionStrong.monospacedDigit())
                                     .foregroundStyle(DS.Colors.textSecondary)
-                                    .frame(minWidth: 66, alignment: .trailing)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .frame(minWidth: 68, alignment: .trailing)
 
                                 Button { state.revealInFinder(item.path) } label: {
                                     Image(systemName: "folder").foregroundStyle(DS.Colors.textSecondary)

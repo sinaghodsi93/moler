@@ -70,13 +70,14 @@ struct PerformanceView: View {
                                     .font(DS.Font.caption)
                                     .foregroundStyle(DS.Colors.textSecondary)
 
-                                HStack(spacing: DS.Space.sm) {
-                                    miniCounterPill(label: "Enabled", value: "\(enabledCount)", color: NavigationSection.performance.accentColor)
-                                    if state.optimizeSummary != nil {
-                                        miniCounterPill(label: state.optimizeIsDryRun ? "Would Apply" : "Applied", value: "\(appliedCount)", color: DS.Colors.success)
-                                        miniCounterPill(label: "Optimal", value: "\(optimalCount)", color: DS.Colors.brandSecondary)
-                                        if attentionCount > 0 {
-                                            miniCounterPill(label: "Attention", value: "\(attentionCount)", color: DS.Colors.danger)
+                                if state.optimizeSummary != nil {
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: DS.Space.sm) {
+                                            miniCounterPill(label: state.optimizeIsDryRun ? "Would Apply" : "Applied", value: "\(appliedCount)", color: DS.Colors.success)
+                                            miniCounterPill(label: "Optimal", value: "\(optimalCount)", color: DS.Colors.brandSecondary)
+                                            if attentionCount > 0 {
+                                                miniCounterPill(label: "Attention", value: "\(attentionCount)", color: DS.Colors.danger)
+                                            }
                                         }
                                     }
                                 }
@@ -104,6 +105,8 @@ struct PerformanceView: View {
                             } label: {
                                 Text(cat)
                                     .font(DS.Font.captionStrong)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, DS.Space.sm)
                                     .padding(.vertical, 6)
                                     .background(
@@ -146,10 +149,13 @@ struct PerformanceView: View {
             Text(value)
                 .font(DS.Font.captionStrong.monospacedDigit())
                 .foregroundStyle(color)
+                .lineLimit(1)
             Text(label)
                 .font(DS.Font.caption)
                 .foregroundStyle(DS.Colors.textSecondary)
+                .lineLimit(1)
         }
+        .fixedSize(horizontal: true, vertical: false)
         .padding(.horizontal, DS.Space.sm - 2)
         .padding(.vertical, 5)
         .background(color.opacity(0.11), in: Capsule())
@@ -197,9 +203,11 @@ struct PerformanceView: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, minHeight: 30, alignment: .topLeading)
 
-                HStack {
-                    outcomeBadge(for: task.lastOutcome)
-                    Spacer()
+                if task.lastOutcome != .idle {
+                    HStack {
+                        outcomeBadge(for: task.lastOutcome)
+                        Spacer()
+                    }
                 }
             }
         }

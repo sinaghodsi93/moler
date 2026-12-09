@@ -130,6 +130,8 @@ struct ClutterView: View {
                                 .font(DS.Font.displayMetric)
                                 .monospacedDigit()
                                 .foregroundStyle(NavigationSection.clutter.accentColor)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
 
                         if !extBarItems.isEmpty {
@@ -229,6 +231,8 @@ struct ClutterView: View {
                                             Spacer()
                                             Text(item.formattedSize)
                                                 .font(DS.Font.bodyStrong.monospacedDigit())
+                                                .lineLimit(1)
+                                                .fixedSize(horizontal: true, vertical: false)
                                         }
 
                                         HStack(spacing: DS.Space.sm) {
@@ -304,6 +308,8 @@ struct ClutterView: View {
                                 .font(DS.Font.displayMetric)
                                 .monospacedDigit()
                                 .foregroundStyle(NavigationSection.clutter.accentColor)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
 
                         if !kindBarItems.isEmpty {
@@ -313,33 +319,35 @@ struct ClutterView: View {
                 }
 
                 HStack(spacing: DS.Space.xs) {
-                    Button {
-                        Task { await state.scanPurgeArtifacts() }
-                    } label: {
-                        Label(state.isScanningPurge ? "Scanning..." : "Scan Projects", systemImage: "magnifyingglass")
-                    }
-                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                    .disabled(state.isScanningPurge)
-
-                    Button {
-                        showPathsSheet = true
-                    } label: {
-                        Label("Scan Folders (\(state.purgePaths.count))", systemImage: "folder.badge.gearshape")
-                    }
-                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
-
-                    Button("Select Stale (7d+)") {
-                        selectedPurgeIDs = Set(state.purgeArtifacts.filter { !$0.isRecent }.map(\.id))
-                    }
-                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                    .disabled(state.purgeArtifacts.isEmpty)
-
-                    if !selectedPurgeIDs.isEmpty {
-                        Button("Clear") { selectedPurgeIDs.removeAll() }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: DS.Space.xs) {
+                            Button {
+                                Task { await state.scanPurgeArtifacts() }
+                            } label: {
+                                Label(state.isScanningPurge ? "Scanning..." : "Scan Projects", systemImage: "magnifyingglass")
+                            }
                             .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                    }
+                            .disabled(state.isScanningPurge)
 
-                    Spacer()
+                            Button {
+                                showPathsSheet = true
+                            } label: {
+                                Label("Scan Folders (\(state.purgePaths.count))", systemImage: "folder.badge.gearshape")
+                            }
+                            .buttonStyle(DSSecondaryButtonStyle(compact: true))
+
+                            Button("Select Stale (7d+)") {
+                                selectedPurgeIDs = Set(state.purgeArtifacts.filter { !$0.isRecent }.map(\.id))
+                            }
+                            .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                            .disabled(state.purgeArtifacts.isEmpty)
+
+                            if !selectedPurgeIDs.isEmpty {
+                                Button("Clear") { selectedPurgeIDs.removeAll() }
+                                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                            }
+                        }
+                    }
 
                     Button {
                         showPurgeConfirm = true
@@ -350,6 +358,7 @@ struct ClutterView: View {
                         )
                     }
                     .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.danger, compact: true))
+                    .fixedSize(horizontal: true, vertical: false)
                     .disabled(selectedPurgeIDs.isEmpty)
                 }
 
@@ -402,6 +411,7 @@ struct ClutterView: View {
                                         HStack(spacing: DS.Space.xs) {
                                             Text(artifact.projectName)
                                                 .font(DS.Font.bodyStrong)
+                                                .lineLimit(1)
                                             DSStatusPill(text: artifact.artifactName, color: NavigationSection.clutter.accentColor)
                                             if let days = artifact.ageDays {
                                                 DSStatusPill(
@@ -412,6 +422,8 @@ struct ClutterView: View {
                                             Spacer()
                                             Text(artifact.formattedSize)
                                                 .font(DS.Font.bodyStrong.monospacedDigit())
+                                                .lineLimit(1)
+                                                .fixedSize(horizontal: true, vertical: false)
                                         }
 
                                         HStack(spacing: DS.Space.sm) {

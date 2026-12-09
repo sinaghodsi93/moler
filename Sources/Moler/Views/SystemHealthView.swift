@@ -14,7 +14,7 @@ struct SystemHealthView: View {
                 ) {
                     if let snap = state.status {
                         HStack(spacing: DS.Space.xs) {
-                            DSStatusPill(text: "Live · 2s", color: DS.Colors.success, icon: "dot.radiowaves.left.and.right")
+                            DSStatusPill(text: "Live · \(state.preferences.telemetryIntervalSeconds)s", color: DS.Colors.success, icon: "dot.radiowaves.left.and.right")
                             if let procs = snap.procs {
                                 DSStatusPill(text: "\(procs) processes", color: DS.Colors.slate)
                             }
@@ -77,15 +77,17 @@ struct SystemHealthView: View {
                             .foregroundStyle(DS.Colors.textSecondary)
                     }
 
-                    HStack(spacing: DS.Space.xs) {
-                        if let uptime = snap.uptime {
-                            DSStatusPill(text: "Uptime \(uptime)", color: DS.Colors.brandSecondary, icon: "clock")
-                        }
-                        if let proxy = snap.proxy, proxy.enabled == true {
-                            DSStatusPill(text: "VPN / \(proxy.type ?? "Proxy")", color: DS.Colors.brandPrimary, icon: "lock.shield")
-                        }
-                        if let gpu = snap.gpu?.first, let cores = gpu.coreCount, cores > 0 {
-                            DSStatusPill(text: "\(cores)-core GPU", color: DS.Colors.violet, icon: "display")
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: DS.Space.xs) {
+                            if let uptime = snap.uptime {
+                                DSStatusPill(text: "Uptime \(uptime)", color: DS.Colors.brandSecondary, icon: "clock")
+                            }
+                            if let proxy = snap.proxy, proxy.enabled == true {
+                                DSStatusPill(text: "VPN / \(proxy.type ?? "Proxy")", color: DS.Colors.brandPrimary, icon: "lock.shield")
+                            }
+                            if let gpu = snap.gpu?.first, let cores = gpu.coreCount, cores > 0 {
+                                DSStatusPill(text: "\(cores)-core GPU", color: DS.Colors.violet, icon: "display")
+                            }
                         }
                     }
                     .padding(.top, 2)
@@ -104,10 +106,14 @@ struct SystemHealthView: View {
                         Label("CPU Load", systemImage: "cpu.fill")
                             .font(DS.Font.sectionTitle)
                             .foregroundStyle(DS.Colors.brandSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         Text(String(format: "%.1f%%", snap.cpu?.usage ?? 0))
                             .font(DS.Font.displayMetric)
                             .monospacedDigit()
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
 
                     DSLiveAreaChart(values: state.cpuHistory, maxValue: 100, color: DS.Colors.brandSecondary)
@@ -116,6 +122,8 @@ struct SystemHealthView: View {
                     if let cpu = snap.cpu {
                         HStack {
                             Text("Load avg: \(String(format: "%.2f", cpu.load1 ?? 0)) / \(String(format: "%.2f", cpu.load5 ?? 0)) / \(String(format: "%.2f", cpu.load15 ?? 0))")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Spacer()
                             if let p = cpu.pCoreCount, let e = cpu.eCoreCount, p + e > 0 {
                                 DSStatusPill(text: "\(p)P + \(e)E cores", color: DS.Colors.brandSecondary)
@@ -132,7 +140,8 @@ struct SystemHealthView: View {
                                         Text("C\(idx + 1)")
                                             .font(DS.Font.micro.monospacedDigit())
                                             .foregroundStyle(DS.Colors.textSecondary)
-                                            .frame(width: 22, alignment: .leading)
+                                            .lineLimit(1)
+                                            .frame(width: 26, alignment: .leading)
                                         GeometryReader { geo in
                                             ZStack(alignment: .leading) {
                                                 Capsule().fill(DS.Surface.track)
@@ -142,10 +151,12 @@ struct SystemHealthView: View {
                                             }
                                         }
                                         .frame(height: 6)
-                                        Text(String(format: "%2.0f%%", val))
+                                        Text(String(format: "%3.0f%%", val))
                                             .font(DS.Font.micro.monospacedDigit())
                                             .foregroundStyle(DS.Colors.textSecondary)
-                                            .frame(width: 28, alignment: .trailing)
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
+                                            .frame(width: 36, alignment: .trailing)
                                     }
                                 }
                             }
@@ -162,6 +173,8 @@ struct SystemHealthView: View {
                         Label("Memory Composition", systemImage: "memorychip.fill")
                             .font(DS.Font.sectionTitle)
                             .foregroundStyle(DS.Colors.brandPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         if let pressure = snap.memory?.pressure, !pressure.isEmpty {
                             DSStatusPill(
@@ -217,6 +230,8 @@ struct SystemHealthView: View {
                         Label("Storage & Disk I/O", systemImage: "internaldrive.fill")
                             .font(DS.Font.sectionTitle)
                             .foregroundStyle(DS.Colors.teal)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                         Spacer()
                         if let io = snap.diskIO {
                             DSStatusPill(text: String(format: "R %.1f · W %.1f MB/s", io.readRate ?? 0, io.writeRate ?? 0), color: DS.Colors.teal)
@@ -229,6 +244,7 @@ struct SystemHealthView: View {
                             HStack {
                                 Text(disk.mount == "/" ? "Macintosh HD" : (disk.mount ?? "Volume"))
                                     .font(DS.Font.bodyStrong)
+                                    .lineLimit(1)
                                 if let smart = disk.smartStatus, !smart.isEmpty {
                                     DSStatusPill(text: "SMART: \(smart.capitalized)", color: DS.Colors.success)
                                 }
@@ -236,6 +252,8 @@ struct SystemHealthView: View {
                                 Text("\(DS.Format.bytes(disk.freeBytes)) free")
                                     .font(DS.Font.captionStrong.monospacedDigit())
                                     .foregroundStyle(DS.Colors.usage(for: pct))
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
@@ -270,6 +288,8 @@ struct SystemHealthView: View {
                         Label("Network Activity", systemImage: "network")
                             .font(DS.Font.sectionTitle)
                             .foregroundStyle(DS.Colors.warning)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         if let ip = snap.primaryIP {
                             DSStatusPill(text: ip, color: DS.Colors.slate)
@@ -350,6 +370,8 @@ struct SystemHealthView: View {
                         Label("Connected Peripherals", systemImage: "wave.3.right")
                             .font(DS.Font.cardTitle)
                             .foregroundStyle(DS.Colors.brandSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
                         Spacer()
                         DSStatusPill(text: "\(connected.count) active", color: DS.Colors.brandSecondary)
                     }
@@ -367,6 +389,7 @@ struct SystemHealthView: View {
                                     .foregroundStyle(DS.Colors.success)
                                 Text(dev.name ?? "Device")
                                     .font(DS.Font.bodyStrong)
+                                    .lineLimit(1)
                                 Spacer()
                                 if let bat = dev.battery, !bat.isEmpty {
                                     DSStatusPill(text: bat, color: DS.Colors.success, icon: "battery.100")
@@ -453,20 +476,26 @@ struct SystemHealthView: View {
             Text(label.uppercased())
                 .font(DS.Font.micro)
                 .foregroundStyle(DS.Colors.textMuted)
+                .lineLimit(1)
             Text(value)
                 .font(DS.Font.cardTitle.monospacedDigit())
                 .foregroundStyle(color)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
         }
     }
 
     private func metricRow(_ label: String, value: String) -> some View {
-        HStack {
+        HStack(spacing: DS.Space.xs) {
             Text(label)
                 .font(DS.Font.caption)
                 .foregroundStyle(DS.Colors.textSecondary)
+                .lineLimit(1)
             Spacer()
             Text(value)
                 .font(DS.Font.captionStrong.monospacedDigit())
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
     }
 }

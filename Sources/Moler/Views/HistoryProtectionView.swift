@@ -180,28 +180,35 @@ struct HistoryProtectionView: View {
                             Text("LIFETIME RECLAIMED")
                                 .font(DS.Font.micro)
                                 .foregroundStyle(DS.Colors.textMuted)
+                                .lineLimit(1)
                             Text(DS.Format.bytes(totalFreedKB * 1024))
                                 .font(DS.Font.displayHero)
                                 .monospacedDigit()
                                 .foregroundStyle(DS.Colors.success)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                         }
                         Divider().frame(height: 44)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("SESSIONS")
                                 .font(DS.Font.micro)
                                 .foregroundStyle(DS.Colors.textMuted)
+                                .lineLimit(1)
                             Text("\(sessions.count)")
                                 .font(DS.Font.displayMetric)
                                 .monospacedDigit()
+                                .lineLimit(1)
                         }
                         Divider().frame(height: 44)
                         VStack(alignment: .leading, spacing: 3) {
                             Text("ITEMS PROCESSED")
                                 .font(DS.Font.micro)
                                 .foregroundStyle(DS.Colors.textMuted)
+                                .lineLimit(1)
                             Text("\(totalItems)")
                                 .font(DS.Font.displayMetric)
                                 .monospacedDigit()
+                                .lineLimit(1)
                         }
                         Spacer()
                         Button {
@@ -237,15 +244,19 @@ struct HistoryProtectionView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(session.detail ?? session.action ?? "Operation completed")
                                             .font(DS.Font.bodyStrong)
+                                            .lineLimit(1)
                                         Text(session.timestamp ?? "")
                                             .font(DS.Font.monoSmall)
                                             .foregroundStyle(DS.Colors.textSecondary)
+                                            .lineLimit(1)
                                     }
                                     Spacer()
                                     if let items = session.items, items > 0 {
                                         Text("\(items) items")
                                             .font(DS.Font.caption)
                                             .foregroundStyle(DS.Colors.textSecondary)
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
                                     }
                                     if let freed = session.freedHuman, !freed.isEmpty {
                                         DSStatusPill(text: freed, color: DS.Colors.success)
@@ -273,6 +284,8 @@ struct HistoryProtectionView: View {
                                         Text(size)
                                             .font(DS.Font.captionStrong.monospacedDigit())
                                             .foregroundStyle(DS.Colors.textSecondary)
+                                            .lineLimit(1)
+                                            .fixedSize(horizontal: true, vertical: false)
                                     }
                                 }
                             }

@@ -68,10 +68,13 @@ struct MenuBarMonitorView: View {
                         HStack {
                             Label("Battery", systemImage: "battery.100.bolt")
                                 .font(DS.Font.captionStrong)
+                                .lineLimit(1)
                             Spacer()
                             Text("\(Int(bat.percent ?? 0))% · \(bat.status ?? "")")
                                 .font(DS.Font.caption.monospacedDigit())
                                 .foregroundStyle(DS.Colors.textSecondary)
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
                         }
                     }
                 }
@@ -138,10 +141,13 @@ struct MenuBarMonitorView: View {
             HStack {
                 Label(title, systemImage: icon)
                     .font(DS.Font.captionStrong)
+                    .lineLimit(1)
                 Spacer()
                 Text(rightText)
                     .font(DS.Font.micro.monospacedDigit())
                     .foregroundStyle(DS.Colors.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {

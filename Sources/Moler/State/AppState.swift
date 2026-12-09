@@ -15,9 +15,13 @@ final class AppState {
         libexecPath: "",
         version: "Checking...",
         installMethod: "",
-        isInstalled: false
+        isInstalled: false,
+        isBundled: false
     )
     var hasFullDiskAccess: Bool = false
+    var isInstallingMole: Bool = false
+    var installMoleStatus: String = ""
+    var installMoleError: String? = nil
 
     // Live System Status
     var status: MoleStatusSnapshot?
@@ -98,8 +102,8 @@ final class AppState {
 
     private var didBootstrap = false
 
-    func bootstrap() async {
-        guard !didBootstrap else { return }
+    func bootstrap(force: Bool = false) async {
+        if didBootstrap && !force { return }
         didBootstrap = true
 
         envInfo = await MoleService.detectEnvironment()
@@ -108,7 +112,11 @@ final class AppState {
         syncOptimizeSkipState()
         purgePaths = ConfigManager.loadPurgePaths()
 
-        guard envInfo.isInstalled else { return }
+        // If no bundled or system Mole binary was found, install Mole automatically (zero Terminal needed)
+        if !envInfo.isInstalled {
+            await autoInstallMole(triggeredAutomatically: true)
+            guard envInfo.isInstalled else { return }
+        }
 
         // Fetch initial status immediately, then start live streaming
         if let snap = try? await MoleService.fetchStatusSnapshot(binaryPath: envInfo.binaryPath) {
@@ -121,6 +129,45 @@ final class AppState {
         async let tidTask: () = refreshTouchIDStatus()
         async let wlTask: () = refreshWhitelist()
         _ = await (histTask, tidTask, wlTask)
+    }
+
+    func recheckAndBootstrap() async {
+        installMoleError = nil
+        envInfo = await MoleService.detectEnvironment()
+        if envInfo.isInstalled {
+            await bootstrap(force: true)
+            showToast("Mole v\(envInfo.version) ready")
+        }
+    }
+
+    func autoInstallMole(triggeredAutomatically: Bool = false) async {
+        guard !isInstallingMole else { return }
+        isInstallingMole = true
+        installMoleError = nil
+        installMoleStatus = "Setting up Mole engine automatically..."
+
+        let res = await MoleService.autoInstallMole { [weak self] line in
+            let cleaned = ShellRunner.stripANSI(line).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { return }
+            Task { @MainActor [weak self] in
+                self?.installMoleStatus = cleaned
+            }
+        }
+
+        envInfo = await MoleService.detectEnvironment()
+        isInstallingMole = false
+
+        if res.success && envInfo.isInstalled {
+            installMoleStatus = ""
+            installMoleError = nil
+            showToast("Mole v\(envInfo.version) installed and ready")
+            if !triggeredAutomatically {
+                await bootstrap(force: true)
+            }
+        } else {
+            installMoleStatus = ""
+            installMoleError = res.output
+        }
     }
 
     func startStatusWatcher() {
@@ -654,13 +701,26 @@ final class AppState {
     }
 
     func updateMoleCLI() async {
-        guard envInfo.isInstalled, !isUpdatingMole else { return }
+        guard !isUpdatingMole else { return }
+        if !envInfo.isInstalled {
+            await autoInstallMole(triggeredAutomatically: false)
+            return
+        }
         isUpdatingMole = true
         moleUpdateMessage = "Checking for Mole updates..."
-        let res = await MoleService.updateMole(binaryPath: envInfo.binaryPath, installMethod: envInfo.installMethod)
+        let previousPath = envInfo.binaryPath
+        let res = await MoleService.updateMole(
+            binaryPath: envInfo.binaryPath,
+            installMethod: envInfo.installMethod,
+            isBundled: envInfo.isBundled
+        )
         envInfo = await MoleService.detectEnvironment()
-        moleUpdateMessage = res.output.components(separatedBy: .newlines).last ?? (res.success ? "Up to date" : "Update failed")
-        showToast(res.success ? "Mole CLI is at v\(envInfo.version)" : "Mole update failed")
+        if envInfo.isInstalled && envInfo.binaryPath != previousPath {
+            startStatusWatcher()
+        }
+        let lastLine = res.output.components(separatedBy: .newlines).last(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
+        moleUpdateMessage = lastLine ?? (res.success ? "Up to date" : "Update failed")
+        showToast(res.success ? "Mole engine is ready (v\(envInfo.version))" : "Could not update Mole")
         isUpdatingMole = false
     }
 

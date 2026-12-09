@@ -6,20 +6,42 @@ struct MoleEnvironmentInfo: Equatable {
     let version: String
     let installMethod: String
     let isInstalled: Bool
+    let isBundled: Bool
 }
 
 enum MoleLocator {
-    static let standardSearchPaths = [
+    static let userLocalBinDir = "\(NSHomeDirectory())/.local/bin"
+    static let userLocalMoleBinary = "\(NSHomeDirectory())/.local/bin/mo"
+
+    static let systemSearchPaths = [
         "/opt/homebrew/bin/mo",
         "/usr/local/bin/mo",
         "\(NSHomeDirectory())/.local/bin/mo",
         "/opt/homebrew/bin/mole",
-        "/usr/local/bin/mole"
+        "/usr/local/bin/mole",
+        "\(NSHomeDirectory())/.local/bin/mole"
     ]
 
-    static func findMoleBinary() -> String? {
+    static func bundledMoleDirectory() -> String? {
+        guard let resURL = Bundle.main.resourceURL else { return nil }
+        let dir = resURL.appendingPathComponent("mole").path
+        return FileManager.default.fileExists(atPath: dir) ? dir : nil
+    }
+
+    static func bundledMoleBinary() -> String? {
+        guard let dir = bundledMoleDirectory() else { return nil }
+        let bin = (dir as NSString).appendingPathComponent("mole")
+        return FileManager.default.isExecutableFile(atPath: bin) ? bin : nil
+    }
+
+    static func isBundledBinary(_ path: String) -> Bool {
+        guard let bundled = bundledMoleBinary() else { return false }
+        return URL(fileURLWithPath: path).standardizedFileURL.path == URL(fileURLWithPath: bundled).standardizedFileURL.path
+    }
+
+    static func findSystemMoleBinary() -> String? {
         let fm = FileManager.default
-        for path in standardSearchPaths {
+        for path in systemSearchPaths {
             if fm.isExecutableFile(atPath: path) {
                 return path
             }
@@ -27,28 +49,48 @@ enum MoleLocator {
         return nil
     }
 
+    static func findMoleBinary() -> String? {
+        if let system = findSystemMoleBinary() {
+            return system
+        }
+        return bundledMoleBinary()
+    }
+
     static func findLibexecPath(from binaryPath: String) -> String {
+        let fm = FileManager.default
         let resolved = URL(fileURLWithPath: binaryPath).resolvingSymlinksInPath()
-        // Homebrew Cellar layout: .../Cellar/mole/<ver>/bin/mo -> .../Cellar/mole/<ver>/libexec
-        let cellarCandidate = resolved
-            .deletingLastPathComponent()
+
+        // 1. Self-contained layout (e.g., Moler.app/Contents/Resources/mole/mole with sibling lib/)
+        let siblingDir = resolved.deletingLastPathComponent()
+        if fm.fileExists(atPath: siblingDir.appendingPathComponent("lib/core/common.sh").path) {
+            return siblingDir.path
+        }
+
+        // 2. Homebrew Cellar layout: .../Cellar/mole/<ver>/bin/mo -> .../Cellar/mole/<ver>/libexec
+        let cellarCandidate = siblingDir
             .deletingLastPathComponent()
             .appendingPathComponent("libexec")
-        if FileManager.default.fileExists(atPath: cellarCandidate.path) {
+        if fm.fileExists(atPath: cellarCandidate.appendingPathComponent("lib/core/common.sh").path) {
             return cellarCandidate.path
         }
 
-        // Fallback Homebrew opt symlink
-        let optCandidates = [
+        // 3. Manual / user-local install layout (~/.config/mole) or Homebrew opt symlink
+        let fallbackCandidates = [
+            "\(NSHomeDirectory())/.config/mole",
             "/opt/homebrew/opt/mole/libexec",
-            "/usr/local/opt/mole/libexec",
-            "\(NSHomeDirectory())/.config/mole"
+            "/usr/local/opt/mole/libexec"
         ]
-        for path in optCandidates {
-            if FileManager.default.fileExists(atPath: path) {
+        for path in fallbackCandidates {
+            if fm.fileExists(atPath: "\(path)/lib/core/common.sh") {
                 return path
             }
         }
+
+        // 4. Built-in bundled engine directory as final safety net
+        if let bundledDir = bundledMoleDirectory() {
+            return bundledDir
+        }
+
         return cellarCandidate.path
     }
 

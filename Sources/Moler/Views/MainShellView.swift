@@ -74,7 +74,7 @@ struct MainShellView: View {
                     Text("Moler")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.1"
+                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.2"
                     Text("v\(appVersion)")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(DS.Colors.textMuted)
@@ -220,7 +220,9 @@ struct MainShellView: View {
 
     @ViewBuilder
     private var detailContent: some View {
-        if !state.envInfo.isInstalled && state.envInfo.version != "Checking..." {
+        if state.selectedSection == .settings {
+            SettingsView()
+        } else if !state.envInfo.isInstalled && state.envInfo.version != "Checking..." {
             missingMoleView
         } else {
             switch state.selectedSection {
@@ -248,19 +250,57 @@ struct MainShellView: View {
 
     private var missingMoleView: some View {
         VStack(spacing: DS.Space.md) {
-            DSGlassHeroEmblem(icon: "exclamationmark.triangle.fill", accentTop: DS.Colors.warning, accentBottom: DS.Colors.danger, size: 132)
-            Text("Mole CLI Not Detected")
-                .font(DS.Font.heroTitle)
-                .foregroundStyle(.white)
-            Text("Install Mole via Homebrew to power Moler:\nbrew install mole")
-                .font(DS.Font.heroSubtitle)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(DS.Colors.textSecondary)
-            Button("Re-check Installation") {
-                Task { state.envInfo = await MoleService.detectEnvironment() }
+            if state.isInstallingMole {
+                DSGlassHeroEmblem(icon: "arrow.down.circle.fill", accentTop: DS.Colors.brandPrimary, accentBottom: DS.Colors.brandSecondary, size: 124)
+                Text("Setting Up Moler Engine")
+                    .font(DS.Font.heroTitle)
+                    .foregroundStyle(.white)
+                Text(state.installMoleStatus.isEmpty ? "Downloading and configuring the Mole cleaning engine automatically..." : state.installMoleStatus)
+                    .font(DS.Font.heroSubtitle)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(DS.Colors.textSecondary)
+                    .frame(maxWidth: 460)
+                ProgressView()
+                    .controlSize(.regular)
+                    .padding(.top, DS.Space.xs)
+            } else {
+                DSGlassHeroEmblem(icon: "sparkles", accentTop: DS.Colors.brandPrimary, accentBottom: DS.Colors.brandSecondary, size: 124)
+                Text("Finish One-Click Setup")
+                    .font(DS.Font.heroTitle)
+                    .foregroundStyle(.white)
+                Text("Moler needs its built-in Mole cleaning engine to scan your Mac.\nClick below to install it automatically — no Terminal or Homebrew required.")
+                    .font(DS.Font.heroSubtitle)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(DS.Colors.textSecondary)
+                    .frame(maxWidth: 480)
+
+                if let err = state.installMoleError, !err.isEmpty {
+                    Text(err)
+                        .font(DS.Font.caption)
+                        .foregroundStyle(DS.Colors.warning)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                        .frame(maxWidth: 460)
+                        .padding(.horizontal, DS.Space.md)
+                        .padding(.vertical, DS.Space.xs)
+                        .background(DS.Colors.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous))
+                }
+
+                HStack(spacing: DS.Space.sm) {
+                    Button {
+                        Task { await state.autoInstallMole(triggeredAutomatically: false) }
+                    } label: {
+                        Label("Install Mole Automatically", systemImage: "arrow.down.circle.fill")
+                    }
+                    .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary))
+
+                    Button("Re-check") {
+                        Task { await state.recheckAndBootstrap() }
+                    }
+                    .buttonStyle(DSSecondaryButtonStyle())
+                }
+                .padding(.top, DS.Space.xs)
             }
-            .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary))
-            .padding(.top, DS.Space.xs)
         }
         .padding(DS.Space.xxl)
     }

@@ -80,21 +80,28 @@ enum MoleService {
                 libexecPath: "",
                 version: "Not Installed",
                 installMethod: "None",
-                isInstalled: false
+                isInstalled: false,
+                isBundled: false
             )
         }
+        let bundled = MoleLocator.isBundledBinary(binary)
         let libexec = MoleLocator.findLibexecPath(from: binary)
         let res = try? await ShellRunner.run(executable: binary, arguments: ["--version"])
         let out = res?.stdout ?? ""
-        var version = "Unknown"
-        var installMethod = "Homebrew"
+        var version = "1.76.0"
+        var installMethod = bundled ? "Built-in Universal" : "Homebrew"
 
         for line in out.components(separatedBy: .newlines) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if trimmed.hasPrefix("Mole version ") {
                 version = trimmed.replacingOccurrences(of: "Mole version ", with: "").trimmingCharacters(in: .whitespaces)
-            } else if trimmed.hasPrefix("Install:") {
-                installMethod = trimmed.replacingOccurrences(of: "Install:", with: "").trimmingCharacters(in: .whitespaces)
+            } else if !bundled && trimmed.hasPrefix("Install:") {
+                let parsed = trimmed.replacingOccurrences(of: "Install:", with: "").trimmingCharacters(in: .whitespaces)
+                if binary.contains("/.local/bin/") {
+                    installMethod = "Auto-Installed"
+                } else if !parsed.isEmpty {
+                    installMethod = parsed
+                }
             }
         }
 
@@ -103,7 +110,8 @@ enum MoleService {
             libexecPath: libexec,
             version: version,
             installMethod: installMethod,
-            isInstalled: true
+            isInstalled: true,
+            isBundled: bundled
         )
     }
 
@@ -817,19 +825,75 @@ enum MoleService {
         return (res.exitCode == 0, out)
     }
 
-    // MARK: - Update Mole
+    // MARK: - Auto-Install & Update Mole
 
-    static func updateMole(binaryPath: String, installMethod: String) async -> (success: Bool, output: String) {
+    /// Automatically installs or updates Mole into ~/.local/bin (no sudo, no Homebrew, no Terminal needed).
+    /// If Homebrew already manages Mole, uses Homebrew; otherwise runs the official tw93/mole installer.
+    static func autoInstallMole(
+        onLine: (@Sendable (String) -> Void)? = nil
+    ) async -> (success: Bool, output: String) {
+        let fm = FileManager.default
+        let brewPath: String? = [
+            "/opt/homebrew/bin/brew",
+            "/usr/local/bin/brew"
+        ].first { fm.isExecutableFile(atPath: $0) }
+
+        // If Homebrew already has mole installed, upgrade it via Homebrew
+        if let brew = brewPath,
+           let existing = MoleLocator.findSystemMoleBinary(),
+           existing.contains("/homebrew/") || existing.contains("/usr/local/bin/mo") {
+            if let res = try? await ShellRunner.run(executable: brew, arguments: ["upgrade", "mole"], onLine: onLine) {
+                let out = ShellRunner.stripANSI(res.stdout + "\n" + res.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
+                if res.exitCode == 0 {
+                    return (true, out.isEmpty ? "Mole is up to date." : out)
+                }
+            }
+        }
+
+        // Zero-friction automatic user-local install (~/.local/bin/mo + ~/.config/mole) — no sudo or Homebrew required
+        let script = """
+        set -euo pipefail
+        mkdir -p "$HOME/.local/bin" "$HOME/.config/mole"
+        TMP_INSTALLER="$(mktemp "${TMPDIR:-/tmp}/mole-install.XXXXXX.sh")"
+        trap 'rm -f "$TMP_INSTALLER"' EXIT
+        curl -fsSL --connect-timeout 15 --max-time 60 "https://raw.githubusercontent.com/tw93/mole/main/install.sh" -o "$TMP_INSTALLER"
+        chmod +x "$TMP_INSTALLER"
+        bash "$TMP_INSTALLER" --prefix "$HOME/.local/bin" --config "$HOME/.config/mole"
+        """
+
+        if let res = try? await ShellRunner.runBash(script: script, onLine: onLine) {
+            let out = ShellRunner.stripANSI(res.stdout + "\n" + res.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
+            if res.exitCode == 0 && MoleLocator.findMoleBinary() != nil {
+                return (true, out.isEmpty ? "Mole installed automatically." : out)
+            }
+            return (false, out.isEmpty ? "Could not download the latest Mole release. Check your internet connection." : out)
+        }
+        return (false, "Automatic installation could not start.")
+    }
+
+    static func updateMole(
+        binaryPath: String,
+        installMethod: String,
+        isBundled: Bool,
+        onLine: (@Sendable (String) -> Void)? = nil
+    ) async -> (success: Bool, output: String) {
         if installMethod.localizedCaseInsensitiveContains("Homebrew") {
             let brewPath = FileManager.default.isExecutableFile(atPath: "/opt/homebrew/bin/brew")
                 ? "/opt/homebrew/bin/brew"
                 : "/usr/local/bin/brew"
-            if let res = try? await ShellRunner.run(executable: brewPath, arguments: ["upgrade", "mole"]) {
+            if FileManager.default.isExecutableFile(atPath: brewPath),
+               let res = try? await ShellRunner.run(executable: brewPath, arguments: ["upgrade", "mole"], onLine: onLine) {
                 let out = ShellRunner.stripANSI(res.stdout + "\n" + res.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
                 return (res.exitCode == 0, out.isEmpty ? "Mole is already up to date." : out)
             }
         }
-        if let res = try? await ShellRunner.run(executable: binaryPath, arguments: ["update"]) {
+
+        // For Built-in or Auto-Installed engines, install/update via official user-local installer (zero sudo)
+        if isBundled || binaryPath.contains("/.local/bin/") {
+            return await autoInstallMole(onLine: onLine)
+        }
+
+        if let res = try? await ShellRunner.run(executable: binaryPath, arguments: ["update"], onLine: onLine) {
             let out = ShellRunner.stripANSI(res.stdout + "\n" + res.stderr).trimmingCharacters(in: .whitespacesAndNewlines)
             return (res.exitCode == 0, out)
         }

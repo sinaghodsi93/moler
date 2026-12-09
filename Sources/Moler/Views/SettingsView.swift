@@ -272,25 +272,45 @@ struct SettingsView: View {
                     }
                 }
 
-                // 5. Mole CLI Engine & Config Paths
-                DSTokenCard(padding: DS.Space.lg, accentGlow: DS.Colors.success) {
+                // 5. Mole Engine & Config Paths
+                DSTokenCard(padding: DS.Space.lg, accentGlow: state.envInfo.isInstalled ? DS.Colors.success : DS.Colors.warning) {
                     VStack(alignment: .leading, spacing: DS.Space.sm) {
                         HStack {
-                            Label("Mole CLI Engine", systemImage: "terminal.fill")
+                            Label("Mole Cleaning Engine", systemImage: "cpu.fill")
                                 .font(DS.Font.sectionTitle)
                             Spacer()
-                            DSStatusPill(text: "v\(state.envInfo.version)", color: DS.Colors.success, icon: "checkmark.seal.fill")
+                            if state.envInfo.isInstalled {
+                                DSStatusPill(
+                                    text: "\(state.envInfo.installMethod) · v\(state.envInfo.version)",
+                                    color: DS.Colors.success,
+                                    icon: "checkmark.seal.fill"
+                                )
+                            } else {
+                                DSStatusPill(
+                                    text: state.isInstallingMole ? "Installing..." : "Not Installed",
+                                    color: DS.Colors.warning,
+                                    icon: "arrow.down.circle"
+                                )
+                            }
                         }
 
-                        HStack {
-                            Text("Binary Path").font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
-                            Spacer()
-                            Text(state.envInfo.binaryPath).font(DS.Font.mono)
-                        }
-                        HStack {
-                            Text("Install Method").font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
-                            Spacer()
-                            Text(state.envInfo.installMethod).font(DS.Font.captionStrong)
+                        Text(state.envInfo.isBundled
+                             ? "Moler includes a built-in Universal Mole engine so everything works right out of the box on Apple Silicon and Intel Macs — no Terminal or Homebrew required."
+                             : state.envInfo.isInstalled
+                                ? "Moler is using your installed Mole engine. Click below anytime to keep it up to date automatically."
+                                : "Click Install Mole Automatically below to set up the engine in one click — no Terminal or Homebrew required.")
+                            .font(DS.Font.caption)
+                            .foregroundStyle(DS.Colors.textSecondary)
+
+                        if state.envInfo.isInstalled {
+                            HStack {
+                                Text("Engine Location").font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
+                                Spacer()
+                                Text(state.envInfo.isBundled ? "Built-in (Moler.app)" : state.envInfo.binaryPath)
+                                    .font(DS.Font.mono)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
                         }
 
                         Divider()
@@ -316,14 +336,20 @@ struct SettingsView: View {
                             Button {
                                 Task { await state.updateMoleCLI() }
                             } label: {
-                                if state.isUpdatingMole {
-                                    ProgressView().controlSize(.small)
+                                if state.isUpdatingMole || state.isInstallingMole {
+                                    HStack(spacing: 6) {
+                                        ProgressView().controlSize(.small)
+                                        Text(state.isInstallingMole ? "Installing..." : "Updating...")
+                                    }
                                 } else {
-                                    Label("Check for Mole Updates", systemImage: "arrow.triangle.2.circlepath")
+                                    Label(
+                                        state.envInfo.isInstalled ? "Check for Mole Updates" : "Install Mole Automatically",
+                                        systemImage: state.envInfo.isInstalled ? "arrow.triangle.2.circlepath" : "arrow.down.circle.fill"
+                                    )
                                 }
                             }
                             .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary, compact: true))
-                            .disabled(state.isUpdatingMole)
+                            .disabled(state.isUpdatingMole || state.isInstallingMole)
                         }
 
                         if let msg = state.moleUpdateMessage {

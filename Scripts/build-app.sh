@@ -50,6 +50,9 @@ cp "$ROOT_DIR/Assets/MolerIcon3D-raw.jpg" "$RESOURCES_DIR/MolerSweep3D.jpg"
 cp "$ROOT_DIR/Assets/MolerPeek3D.jpg" "$RESOURCES_DIR/MolerPeek3D.jpg"
 rm -rf "$ICONSET_DIR"
 
+echo "==> Bundling self-contained Universal Mole engine..."
+"$ROOT_DIR/Scripts/bundle-mole.sh" "$RESOURCES_DIR/mole"
+
 cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -72,9 +75,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.1</string>
+    <string>1.0.2</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
@@ -89,7 +92,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 </plist>
 EOF
 
-echo "==> Signing Universal app bundle (ad-hoc)..."
+echo "==> Signing Universal app bundle & bundled helpers (ad-hoc)..."
+codesign --force --sign - "$RESOURCES_DIR/mole/bin/status-go" 2>/dev/null || true
+codesign --force --sign - "$RESOURCES_DIR/mole/bin/analyze-go" 2>/dev/null || true
 codesign --force --deep --sign - "$APP_BUNDLE" 2>/dev/null || true
 
 echo "==> Done! Built Universal app: $APP_BUNDLE"

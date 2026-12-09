@@ -12,7 +12,7 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
     "$ROOT_DIR/Scripts/build-app.sh"
 fi
 
-VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo "1.0.7")"
+VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo "1.0.8")"
 DMG_OUTPUT="$HOME/Downloads/Moler-${VERSION}-universal.dmg"
 
 echo "==> Generating Retina HiDPI DMG installer artwork (v${VERSION})..."
@@ -35,7 +35,8 @@ rm -rf "$DMG_STAGING" "$DMG_RW" "$DMG_OUTPUT" \
     "$HOME/Downloads/Moler-1.0.3-universal.dmg" \
     "$HOME/Downloads/Moler-1.0.4-universal.dmg" \
     "$HOME/Downloads/Moler-1.0.5-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.6-universal.dmg"
+    "$HOME/Downloads/Moler-1.0.6-universal.dmg" \
+    "$HOME/Downloads/Moler-1.0.7-universal.dmg"
 
 mkdir -p "$DMG_STAGING/.background"
 cp -R "$APP_BUNDLE" "$DMG_STAGING/Moler.app"

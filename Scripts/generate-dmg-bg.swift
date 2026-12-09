@@ -15,7 +15,7 @@ guard args.count >= 2 else {
 }
 
 let outputDir = URL(fileURLWithPath: args[1], isDirectory: true)
-let version = args.count >= 3 ? args[2] : "v1.0.7"
+let version = args.count >= 3 ? args[2] : "v1.0.8"
 try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
 
 let widthPt: CGFloat = 660

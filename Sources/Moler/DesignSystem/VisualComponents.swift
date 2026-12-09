@@ -457,6 +457,7 @@ struct DSPrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(compact ? DS.Font.captionStrong : DS.Font.bodyStrong)
+            .lineLimit(1)
             .foregroundStyle(.white)
             .padding(.horizontal, compact ? DS.Space.sm + 2 : DS.Space.lg)
             .padding(.vertical, compact ? DS.Space.xs : 10)
@@ -483,6 +484,7 @@ struct DSSecondaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(compact ? DS.Font.captionStrong : DS.Font.bodyStrong)
+            .lineLimit(1)
             .foregroundStyle(.white)
             .padding(.horizontal, compact ? DS.Space.sm + 2 : DS.Space.md)
             .padding(.vertical, compact ? DS.Space.xs : 9)
@@ -506,7 +508,9 @@ struct DSStatusPill: View {
             }
             Text(text)
                 .font(DS.Font.micro)
+                .lineLimit(1)
         }
+        .fixedSize(horizontal: true, vertical: false)
         .padding(.horizontal, DS.Space.xs + 2)
         .padding(.vertical, DS.Space.xxs)
         .background(color.opacity(0.22), in: Capsule())

@@ -28,7 +28,7 @@ enum DS {
 
     // MARK: - Layout & Control Sizes
     enum Size {
-        static let sidebarWidth: CGFloat = 222
+        static let sidebarWidth: CGFloat = 234
         static let orbSize: CGFloat = 88
         static let iconBadgeSM: CGFloat = 24
         static let iconBadgeMD: CGFloat = 36

@@ -74,7 +74,7 @@ struct MainShellView: View {
                     Text("Moler")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.3"
+                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.4"
                     Text("v\(appVersion)")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(DS.Colors.textMuted)
@@ -144,7 +144,7 @@ struct MainShellView: View {
                 state.selectedSection = section
             }
         } label: {
-            HStack(spacing: DS.Space.sm) {
+            HStack(spacing: DS.Space.xs + 2) {
                 Image(systemName: section.icon)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(isSelected ? section.accentColor : Color.white.opacity(0.72))
@@ -154,12 +154,14 @@ struct MainShellView: View {
                     .font(DS.Font.sidebarItem)
                     .foregroundStyle(isSelected ? .white : Color.white.opacity(0.80))
                     .lineLimit(1)
+                    .truncationMode(.tail)
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 6)
 
                 sidebarBadge(for: section)
+                    .layoutPriority(1)
             }
-            .padding(.horizontal, DS.Space.sm + 2)
+            .padding(.horizontal, DS.Space.sm)
             .padding(.vertical, 9.5)
             .background {
                 if isSelected {
@@ -197,8 +199,10 @@ struct MainShellView: View {
                 Text(preview.potentialLabel)
                     .font(DS.Font.micro.monospacedDigit())
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
                     .background(Color.white.opacity(0.18), in: Capsule())
             }
         case .clutter:
@@ -207,8 +211,10 @@ struct MainShellView: View {
                 Text("\(total)")
                     .font(DS.Font.micro.monospacedDigit())
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
                     .background(Color.white.opacity(0.18), in: Capsule())
             }
         default:

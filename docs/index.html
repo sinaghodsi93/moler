@@ -28,8 +28,8 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
+    <link rel="stylesheet" href="styles.css?v=2" />
+    <script src="app.js?v=2" defer></script>
   </head>
   <body id="top">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -198,18 +198,18 @@
           <button aria-pressed="false" data-file="06-settings">Settings</button>
         </div>
         <p id="caption" aria-live="polite">
-          Start with a scan for junk and maintenance tasks. Nothing gets removed
-          during the scan.
+          See how much space you could get back before you remove a single file.
         </p>
         <button class="screen" aria-label="Enlarge app screenshot">
           <img
-            src="assets/01-smart-care.webp"
-            width="1440"
-            height="958"
-            alt="Moler Smart Care dashboard"
+            src="assets/01-smart-care.webp?v=2"
+            width="2200"
+            height="1616"
+            alt="Moler Smart Care results with sample data"
             loading="lazy"
           /><svg><use href="#up" /></svg>
         </button>
+        <p class="sample">Sample data · Select the screenshot to enlarge</p>
         <dialog aria-label="App screenshot">
           <form method="dialog">
             <button aria-label="Close screenshot">×</button>
@@ -219,6 +219,13 @@
       </section>
       <section class="wrap split section" id="space-lens">
         <div>
+          <img
+            class="lens-art"
+            src="assets/moler-spacelens.webp"
+            width="1440"
+            height="810"
+            alt=""
+          />
           <h2>Where did all that space go?</h2>
           <p>
             Space Lens turns your folders into a map. The bigger the tile, the
@@ -238,11 +245,11 @@
       </section>
       <section class="wrap split section" id="install">
         <img
-          src="assets/moler-sweep.webp"
+          src="assets/moler-peek.webp"
+          fetchpriority="low"
           width="960"
           height="960"
           alt=""
-          loading="lazy"
         />
         <div>
           <h2>Get Moler</h2>

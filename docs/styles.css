@@ -270,7 +270,7 @@ p {
 .art {
   position: absolute;
   inset: -9%;
-  mask-image: radial-gradient(ellipse, black 49%, transparent 71%);
+  mask-image: radial-gradient(ellipse, black 49%, transparent 69%);
   transform: translateY(-2%);
 }
 .art img {
@@ -410,7 +410,7 @@ h2 {
   position: relative;
   display: block;
   margin: auto;
-  width: min(100%, 960px);
+  width: min(100%, 1040px);
   border-radius: 20px;
   box-shadow:
     0 0 0 1px #ffffff30,
@@ -731,7 +731,8 @@ footer .brand {
     gap: 28px;
   }
   #install img {
-    display: none;
+    width: min(76%, 310px);
+    margin: -35px auto -38px;
   }
   .map {
     padding: 15px;
@@ -763,11 +764,12 @@ footer .brand {
     overflow: auto;
   }
   dialog img {
-    width: 850px;
+    width: min(1000px, 120svh);
     max-width: none;
   }
   dialog button {
     position: fixed;
+    z-index: 2;
     top: 12px;
     right: 12px;
   }
@@ -842,6 +844,67 @@ footer .brand {
 }
 @media (max-width: 430px) {
   .tiles > * {
+    font-size: 12px;
+  }
+}
+.screen::before {
+  content: "";
+  position: absolute;
+  top: 3%;
+  left: 2%;
+  width: 1.15%;
+  aspect-ratio: 1;
+  background: #ff6059;
+  border-radius: 50%;
+  box-shadow:
+    1.65em 0 #ffbd44,
+    3.3em 0 #29ca41;
+  font-size: min(0.91vw, 11px);
+}
+.sample {
+  font-size: 14px;
+  color: #93a2b8;
+  margin-top: 22px;
+}
+.lens-art {
+  width: 96%;
+  margin: -65px 0 -6px -5%;
+  mask-image: radial-gradient(ellipse 65% 64%, black 46%, transparent 80%);
+}
+.map {
+  background: linear-gradient(140deg, #172c39, #101724 68%);
+  box-shadow:
+    inset 0 1px #ffffff14,
+    0 25px 75px #0004;
+}
+.tiles > * {
+  background-image: linear-gradient(
+    150deg,
+    #ffffff40,
+    transparent 50%,
+    #00233f24
+  );
+  box-shadow: inset 0 1px #ffffff8a;
+}
+.tiles > button::before {
+  content: "";
+  width: 30px;
+  height: 23px;
+  background: currentColor;
+  opacity: 0.7;
+  clip-path: polygon(0 0, 36% 0, 46% 16%, 100% 16%, 100% 100%, 0 100%);
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.tiles > button:hover::before {
+  transform: translateY(-3px);
+}
+@media (max-width: 760px) {
+  .lens-art {
+    width: min(100%, 430px);
+    margin: -40px auto 0;
+  }
+  .sample {
     font-size: 12px;
   }
 }

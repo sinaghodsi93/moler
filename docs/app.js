@@ -44,7 +44,7 @@ sweep.addEventListener("click", () => {
 
 const captions = {
   "01-smart-care":
-    "Start with a scan for junk and maintenance tasks. Nothing gets removed during the scan.",
+    "See how much space you could get back before you remove a single file.",
   "02-cleanup":
     "Check how much space you can reclaim, reveal files in Finder, and protect what you need.",
   "03-performance":
@@ -65,8 +65,8 @@ tabs.forEach((tab) =>
     tabs.forEach((item) =>
       item.setAttribute("aria-pressed", String(item === tab)),
     );
-    screenImage.src = "assets/" + tab.dataset.file + ".webp";
-    screenImage.alt = "Moler — " + tab.textContent;
+    screenImage.src = "assets/" + tab.dataset.file + ".webp?v=2";
+    screenImage.alt = "Moler — " + tab.textContent.trim() + " (sample data)";
     document.querySelector("#caption").textContent = captions[tab.dataset.file];
   }),
 );

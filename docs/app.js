@@ -17,32 +17,39 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-const stars = document.querySelector(".stars");
-for (let i = 0; i < 70; i++) {
-  const star = document.createElement("i");
-  const angle = i * 2.4;
-  const radius = 41 + ((i * 7) % 14) + (i % 5);
-  const size = i % 13 === 0 ? 12 : 1 + (i % 3);
-  if (size > 3) star.className = "spark";
-  Object.assign(star.style, {
-    left: 50 + Math.cos(angle) * radius + "%",
-    top: 48 + Math.sin(angle) * radius * 0.86 + "%",
-    opacity: size > 3 ? 0.95 : 0.18 + (i % 6) * 0.09,
-    width: size + "px",
-    height: size + "px",
-  });
-  stars.append(star);
-}
-const sweep = document.querySelector("#sweep");
-sweep.addEventListener("click", () => {
-  const clean = document.querySelector(".stage").classList.toggle("clean");
-  sweep.setAttribute("aria-pressed", String(clean));
-  sweep.querySelector("span").textContent = clean
-    ? "Bring back clutter"
-    : "Try a sweep";
-});
-
+const scenes = {
+  Workshop: [
+    "Moler sweeping glowing cubes from a disk in a tiny underground workshop",
+    "Moler is a free, open-source Mac cleaner. Find old installers, caches and build files, then choose what to keep.",
+  ],
+  SortingRoom: [
+    "Moler sorting cubes into two bins",
+    "See what’s in your caches, reveal files in Finder and shield the ones you want to keep before cleaning.",
+  ],
+  Observatory: [
+    "Moler inspecting a miniature city of glowing data blocks",
+    "See your storage as a map. Follow the biggest tiles to find the folders taking up space on your Mac.",
+  ],
+};
+const scene = document.querySelector("#scene");
+const controls = document.querySelectorAll(".scenes button");
+const description = document.querySelector(".intro p");
+description.setAttribute("aria-live", "polite");
+controls.forEach((button) =>
+  button.addEventListener("click", () => {
+    const name = button.dataset.image;
+    controls.forEach((item) =>
+      item.setAttribute("aria-pressed", String(item === button)),
+    );
+    scene.src = "assets/" + name + ".webp";
+    [scene.alt, description.textContent] = scenes[name];
+  }),
+);
 const captions = {
+  "00-welcome":
+    "Check free space, CPU and memory, then start a scan without deleting files.",
+  "07-scanning":
+    "Follow the three checks as Moler scans caches, previews maintenance tasks and totals the results.",
   "01-smart-care":
     "See how much space you could get back before you remove a single file.",
   "02-cleanup":
@@ -65,7 +72,7 @@ tabs.forEach((tab) =>
     tabs.forEach((item) =>
       item.setAttribute("aria-pressed", String(item === tab)),
     );
-    screenImage.src = "assets/" + tab.dataset.file + ".webp?v=2";
+    screenImage.src = "assets/" + tab.dataset.file + ".webp?v=109";
     screenImage.alt = "Moler — " + tab.textContent.trim() + " (sample data)";
     document.querySelector("#caption").textContent = captions[tab.dataset.file];
   }),
@@ -145,7 +152,12 @@ async function updateRelease() {
   const dmg = release.assets.find((asset) =>
     asset.name.endsWith("-universal.dmg"),
   );
-  if (!dmg) return;
+  const current = document.querySelector(".release span").textContent;
+  if (
+    !dmg ||
+    release.tag_name.localeCompare(current, "en", { numeric: true }) <= 0
+  )
+    return;
   document.querySelector(".release span").textContent = release.tag_name;
   document
     .querySelectorAll(".download, .mini")

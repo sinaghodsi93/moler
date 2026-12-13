@@ -91,7 +91,7 @@ struct MainShellView: View {
                     Text("Moler")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.8"
+                    let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.9"
                     Text("v\(appVersion)")
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
                         .foregroundStyle(DS.Colors.textMuted)

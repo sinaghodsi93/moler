@@ -79,9 +79,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.8</string>
+    <string>1.0.9</string>
     <key>CFBundleVersion</key>
-    <string>9</string>
+    <string>10</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key>
@@ -97,8 +97,9 @@ cat > "$CONTENTS_DIR/Info.plist" << 'EOF'
 EOF
 
 echo "==> Signing Universal app bundle & bundled helpers (ad-hoc)..."
-codesign --force --sign - "$RESOURCES_DIR/mole/bin/status-go" 2>/dev/null || true
-codesign --force --sign - "$RESOURCES_DIR/mole/bin/analyze-go" 2>/dev/null || true
-codesign --force --deep --sign - "$APP_BUNDLE" 2>/dev/null || true
+codesign --force --sign - "$RESOURCES_DIR/mole/bin/status-go"
+codesign --force --sign - "$RESOURCES_DIR/mole/bin/analyze-go"
+codesign --force --deep --sign - "$APP_BUNDLE"
+codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "==> Done! Built Universal app: $APP_BUNDLE"

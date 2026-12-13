@@ -6,14 +6,14 @@ APP_BUNDLE="$ROOT_DIR/build/Moler.app"
 DMG_STAGING="$ROOT_DIR/build/dmg-staging"
 DMG_BG_DIR="$ROOT_DIR/build/dmg-bg"
 DMG_RW="$ROOT_DIR/build/Moler-rw.dmg"
-VOLUME_NAME="Install Moler"
 
 if [[ ! -d "$APP_BUNDLE" ]]; then
     "$ROOT_DIR/Scripts/build-app.sh"
 fi
 
-VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo "1.0.8")"
+VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo "1.0.9")"
 DMG_OUTPUT="$HOME/Downloads/Moler-${VERSION}-universal.dmg"
+VOLUME_NAME="Install Moler $VERSION"
 
 echo "==> Generating Retina HiDPI DMG installer artwork (v${VERSION})..."
 rm -rf "$DMG_BG_DIR"
@@ -22,21 +22,12 @@ swift "$ROOT_DIR/Scripts/generate-dmg-bg.swift" "$DMG_BG_DIR" "v${VERSION}"
 tiffutil -cathidpicheck "$DMG_BG_DIR/dmg-bg.png" "$DMG_BG_DIR/dmg-bg@2x.png" -out "$DMG_BG_DIR/background.tiff"
 
 echo "==> Preparing Universal DMG staging directory..."
-# Detach any previously mounted Install Moler volume cleanly
 if [[ -d "/Volumes/$VOLUME_NAME" ]]; then
-    hdiutil detach "/Volumes/$VOLUME_NAME" -quiet 2>/dev/null || hdiutil detach "/Volumes/$VOLUME_NAME" -force -quiet || true
+    echo "Eject the mounted $VOLUME_NAME image before packaging." >&2
+    exit 1
 fi
 
-rm -rf "$DMG_STAGING" "$DMG_RW" "$DMG_OUTPUT" \
-    "$HOME/Downloads/Mole-1.0.0-arm64.dmg" \
-    "$HOME/Downloads/Moler-1.0.0-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.1-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.2-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.3-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.4-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.5-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.6-universal.dmg" \
-    "$HOME/Downloads/Moler-1.0.7-universal.dmg"
+rm -rf "$DMG_STAGING" "$DMG_RW"
 
 mkdir -p "$DMG_STAGING/.background"
 cp -R "$APP_BUNDLE" "$DMG_STAGING/Moler.app"
@@ -67,10 +58,9 @@ for _ in 1 2 3 4 5; do
     sleep 1
 done
 
-# Apply custom volume icon, hide .app extension on Moler, and hide .background folder
+# Apply custom volume icon and hide .background folder
 if command -v SetFile >/dev/null 2>&1; then
     SetFile -a C "$MOUNT_POINT" || true
-    SetFile -a E "$MOUNT_POINT/Moler.app" || true
     SetFile -a V "$MOUNT_POINT/.background" || true
     SetFile -a V "$MOUNT_POINT/.VolumeIcon.icns" || true
 fi
@@ -93,7 +83,6 @@ tell application "Finder"
         set background picture of viewOptions to file ".background:background.tiff"
         set position of item "Moler.app" of container window to {185, 192}
         set position of item "Applications" of container window to {475, 192}
-        set extension hidden of item "Moler.app" to true
         set the bounds of container window to {240, 140, 900, 610}
         update without registering applications
         delay 2
@@ -106,6 +95,12 @@ tell application "Finder"
     end tell
 end tell
 EOF
+
+# Finder can write metadata to the signed bundle while arranging icons.
+if xattr -p com.apple.FinderInfo "$MOUNT_POINT/Moler.app" >/dev/null 2>&1; then
+    xattr -d com.apple.FinderInfo "$MOUNT_POINT/Moler.app"
+fi
+codesign --verify --deep --strict "$MOUNT_POINT/Moler.app"
 
 # Remove Spotlight/fsevents clutter inside the DMG if created
 rm -rf "$MOUNT_POINT/.fseventsd" "$MOUNT_POINT/.Trashes" 2>/dev/null || true

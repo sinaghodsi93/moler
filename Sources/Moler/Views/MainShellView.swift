@@ -7,12 +7,16 @@ struct MainShellView: View {
 
     var body: some View {
         ZStack {
-            // Full-bleed atmospheric gradient spanning the entire window
-            DSAtmosphericCanvas(section: state.selectedSection)
+            if showsArtwork {
+                Color(red: 0.023, green: 0.043, blue: 0.09).ignoresSafeArea()
+            } else {
+                DSAtmosphericCanvas(section: state.selectedSection)
+            }
 
             HStack(spacing: 0) {
                 sidebar
                     .frame(width: DS.Size.sidebarWidth)
+                    .background(Color(red: 0.045, green: 0.065, blue: 0.11).opacity(0.84).ignoresSafeArea())
 
                 Rectangle()
                     .fill(
@@ -34,7 +38,7 @@ struct MainShellView: View {
                 VStack {
                     Spacer()
                     HStack(spacing: DS.Space.xs) {
-                        Image(systemName: "checkmark.circle.fill")
+                        Image(systemName: "info.circle.fill")
                             .foregroundStyle(DS.Colors.success)
                         Text(toast)
                             .font(DS.Font.bodyStrong)
@@ -51,6 +55,7 @@ struct MainShellView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .background(WindowVisibility { state.setMainWindowVisible($0) })
         .animation(DS.Motion.snappy, value: state.toastMessage)
         .onChange(of: state.selectedSection) { _, _ in
             state.updateTelemetryMode()
@@ -60,22 +65,31 @@ struct MainShellView: View {
         }
     }
 
-    // MARK: - CleanMyMac-Inspired Floating Minimal Glass Sidebar
+    private var showsArtwork: Bool {
+        switch state.selectedSection {
+        case .smartCare: return state.smartScanCompletedAt == nil || state.isSmartScanning
+        case .spaceLens: return state.analyzeResponse == nil && !state.isAnalyzing
+        case .systemJunk: return state.cleanPreview == nil && state.cleanLastSummary == nil && !state.isCleanRunning && !state.isCleanScanning
+        default: return false
+        }
+    }
+
+    // MARK: - Sidebar
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Subtle Moler Brand Header below macOS traffic lights
             HStack(spacing: DS.Space.xs + 2) {
-                if let img = DSAssetCache.shared.bundledImage(named: "MolerIcon3D", ext: "png", maxPixelDimension: 60) {
+                if let img = DSAssetCache.shared.bundledImage(named: "MolerIcon3D", ext: "png", maxPixelDimension: 80) {
                     Image(nsImage: img)
                         .resizable()
                         .interpolation(.high)
                         .aspectRatio(contentMode: .fit)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 38, height: 38)
                 }
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Moler")
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                     let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.8"
                     Text("v\(appVersion)")
@@ -85,13 +99,15 @@ struct MainShellView: View {
                 Spacer()
             }
             .padding(.horizontal, DS.Space.md)
-            .padding(.top, 42)
+            .padding(.top, 19)
             .padding(.bottom, DS.Space.md)
 
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(NavigationSection.primarySidebarItems) { section in
-                    sidebarPillButton(for: section)
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                sidebarPillButton(for: .smartCare)
+                sidebarHeading("Storage")
+                ForEach([NavigationSection.systemJunk, .spaceLens, .applications, .clutter]) { sidebarPillButton(for: $0) }
+                sidebarHeading("System")
+                ForEach([NavigationSection.systemHealth, .performance, .historyProtection]) { sidebarPillButton(for: $0) }
             }
             .padding(.horizontal, DS.Space.sm)
 
@@ -110,6 +126,15 @@ struct MainShellView: View {
         }
     }
 
+    private func sidebarHeading(_ title: String) -> some View {
+        Text(title)
+            .font(DS.Font.captionStrong)
+            .foregroundStyle(DS.Colors.textMuted)
+            .padding(.leading, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 3)
+    }
+
     private func sidebarPillButton(for section: NavigationSection) -> some View {
         let isSelected = state.selectedSection == section
         let isHovered = hoveredSection == section
@@ -122,10 +147,11 @@ struct MainShellView: View {
             HStack(spacing: DS.Space.xs + 2) {
                 Image(systemName: section.icon)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isSelected ? section.accentColor : Color.white.opacity(0.72))
-                    .frame(width: 22, alignment: .center)
+                    .foregroundStyle(section.accentColor)
+                    .frame(width: 26, height: 26)
+                    .background(section.accentColor.opacity(0.13), in: RoundedRectangle(cornerRadius: 8))
 
-                Text(section.rawValue)
+                Text(section == .clutter ? "Installers & Builds" : section.rawValue)
                     .font(DS.Font.sidebarItem)
                     .foregroundStyle(isSelected ? .white : Color.white.opacity(0.80))
                     .lineLimit(1)
@@ -137,11 +163,11 @@ struct MainShellView: View {
                     .layoutPriority(1)
             }
             .padding(.horizontal, DS.Space.sm)
-            .padding(.vertical, 9.5)
+            .padding(.vertical, 6)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                        .fill(DS.Surface.sidebarPill)
+                        .fill(section.accentColor.opacity(0.16))
                         .overlay(alignment: .leading) {
                             Capsule()
                                 .fill(section.accentColor)
@@ -161,6 +187,8 @@ struct MainShellView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .help(section.subtitle)
         .onHover { hovering in
             hoveredSection = hovering ? section : (hoveredSection == section ? nil : hoveredSection)
         }
@@ -169,6 +197,11 @@ struct MainShellView: View {
     @ViewBuilder
     private func sidebarBadge(for section: NavigationSection) -> some View {
         switch section {
+        case .smartCare where state.isSmartScanning,
+             .systemJunk where state.isCleanRunning || state.isCleanScanning,
+             .spaceLens where state.isAnalyzing,
+             .performance where state.isOptimizeRunning:
+            ProgressView().controlSize(.small)
         case .systemJunk:
             if let preview = state.cleanPreview, preview.totalBytes > 0 {
                 Text(preview.potentialLabel)

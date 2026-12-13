@@ -7,8 +7,8 @@ struct SystemJunkView: View {
     @State private var selectedCategoryID: String? = nil
     @State private var expandedCategories: Set<String> = []
     @State private var showCleanConfirmation: Bool = false
+    @State private var confirmationDate: Date?
     @State private var selectedExternalVolume: String? = nil
-    @State private var showScanOptions: Bool = false
 
     var body: some View {
         Group {
@@ -22,142 +22,73 @@ struct SystemJunkView: View {
                 readyHeroStage
             }
         }
+        .onChange(of: state.cleanPreview?.generatedAt) { _, _ in
+            if state.cleanPreview == nil {
+                searchText = ""
+                expandedCategories.removeAll()
+                selectedCategoryID = nil
+            } else if let selectedCategoryID,
+                      state.cleanPreview?.categories.contains(where: { $0.id == selectedCategoryID }) != true {
+                self.selectedCategoryID = nil
+            }
+        }
         .confirmationDialog(
-            "Clean System Junk Now?",
+            "Clean all unprotected items?",
             isPresented: $showCleanConfirmation,
             titleVisibility: .visible
         ) {
             Button("Clean Now", role: .destructive) {
-                Task { await state.runSystemClean(externalVolume: selectedExternalVolume) }
+                if let date = confirmationDate { Task { await state.runSystemClean(reviewedAt: date) } }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
             if let preview = state.cleanPreview {
-                Text("Moler will safely remove approximately \(preview.potentialLabel) across \(preview.categories.count) categories. Protected whitelist items are skipped automatically.")
+                Text("Target — \(state.reviewedScope.label). Mole will scan again and remove unprotected items across all categories, including those hidden by filters. The estimate is \(preview.potentialLabel) and may change.")
             } else {
                 Text("Moler will safely clear caches, logs, and orphaned leftovers while respecting your whitelist.")
             }
         }
     }
 
-    // MARK: - CleanMyMac Calm Hero Stage (Before Scan)
-
     private var readyHeroStage: some View {
-        @Bindable var bindableState = state
-
-        return VStack(spacing: 0) {
-            Spacer(minLength: 24)
-
-            DSMolerHeroArtwork(
-                pose: .cleanup,
-                size: 192,
-                aspectRatio: 1.66,
-                glowColor: DS.Colors.brandSecondary
-            )
-            .padding(.bottom, DS.Space.sm)
-
-            Text("Cleanup")
-                .font(DS.Font.heroTitle)
-                .foregroundStyle(.white)
-
-            Text("Preview caches, logs, browser clutter, developer builds, and app leftovers before deleting.")
-                .font(DS.Font.heroSubtitle)
-                .foregroundStyle(DS.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 500)
-                .padding(.top, DS.Space.xs)
-
-            // Progressive disclosure: keep defaults calm, reveal Admin & External Drive on click,
-            // and always keep active non-default options visible so nothing changes the scan silently.
-            VStack(spacing: DS.Space.sm) {
-                HStack(spacing: DS.Space.xs) {
-                    Button {
-                        withAnimation(DS.Motion.snappy) { showScanOptions.toggle() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "slider.horizontal.3")
-                                .font(.system(size: 11.5, weight: .semibold))
-                            Text("Scan Options")
-                                .font(DS.Font.captionStrong)
-                            Image(systemName: showScanOptions ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 9.5, weight: .bold))
-                                .foregroundStyle(DS.Colors.textSecondary)
-                        }
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, DS.Space.sm + 2)
-                        .padding(.vertical, 7)
-                        .background(Color.white.opacity(showScanOptions ? 0.14 : 0.08), in: Capsule())
-                        .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-
-                    if state.cleanIncludeSystem {
-                        DSStatusPill(text: "Admin Caches On", color: DS.Colors.brandSecondary, icon: "lock.shield")
-                    }
-                    if let vol = selectedExternalVolume {
-                        DSStatusPill(text: URL(fileURLWithPath: vol).lastPathComponent, color: DS.Colors.teal, icon: "externaldrive.fill")
-                    }
+        @Bindable var settings = state
+        let target = CleanupScope(includeSystem: state.cleanIncludeSystem, externalVolume: selectedExternalVolume)
+        return WorkshopScene(section: .systemJunk, headline: "Sort out\nthe clutter.",
+                             explanation: selectedExternalVolume == nil
+                                ? "Preview app caches, logs and leftover files. Protect the ones you want to keep."
+                                : "Check the selected drive for hidden macOS metadata before removing anything.",
+                             tip: "Filters only change what you see. Use the shield in your preview to keep a file.") {
+            DSScanButton(title: "Preview cleanup", section: .systemJunk, isDisabled: state.isSmartScanning) {
+                Task { await state.scanSystemJunk(includeSystem: target.includeSystem, externalVolume: target.externalVolume) }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 12) {
+                if let error = state.cleanError {
+                    Text(error).font(DS.Font.captionStrong).foregroundStyle(DS.Colors.warning).lineLimit(2)
                 }
-
-                if showScanOptions {
-                    HStack(spacing: DS.Space.sm) {
-                        Toggle(isOn: $bindableState.cleanIncludeSystem) {
-                            Text("Include System Caches (Admin)")
-                                .font(DS.Font.captionStrong)
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                        }
-                        .toggleStyle(.switch)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(.horizontal, DS.Space.sm + 2)
-                        .padding(.vertical, 7)
-                        .background(Color.white.opacity(0.09), in: Capsule())
-                        .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
-
-                        if selectedExternalVolume != nil {
-                            Button("Clear Drive") { selectedExternalVolume = nil }
-                                .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                Text("Scan options").font(DS.Font.sectionTitle)
+                HStack(spacing: 14) {
+                    Image(systemName: selectedExternalVolume == nil ? "desktopcomputer" : "externaldrive.fill")
+                        .font(.title2).foregroundStyle(DS.Colors.brandSecondary)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(target.label).font(DS.Font.bodyStrong).lineLimit(1).truncationMode(.middle)
+                        if selectedExternalVolume == nil {
+                            Toggle("Include system caches (admin)", isOn: $settings.cleanIncludeSystem)
+                                .font(DS.Font.caption)
                         } else {
-                            Button {
-                                pickExternalVolume()
-                            } label: {
-                                Label("External Drive...", systemImage: "externaldrive")
-                            }
-                            .buttonStyle(DSSecondaryButtonStyle(compact: true))
+                            Text("External drive only").font(DS.Font.caption)
                         }
                     }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    Spacer()
+                    Button(selectedExternalVolume == nil ? "Choose external drive…" : "Switch to this Mac") {
+                        if selectedExternalVolume == nil { pickExternalVolume() } else { selectedExternalVolume = nil }
+                    }.buttonStyle(DSSecondaryButtonStyle(compact: true))
                 }
+                .padding(20)
+                .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(DS.Surface.borderSubtle))
             }
-            .padding(.top, DS.Space.lg)
-
-            if let error = state.cleanError {
-                Text(error)
-                    .font(DS.Font.caption)
-                    .foregroundStyle(DS.Colors.danger)
-                    .padding(.top, DS.Space.sm)
-            }
-
-            Spacer(minLength: 20)
-
-            DSCircularActionOrb(
-                title: "Scan",
-                section: .systemJunk,
-                isLoading: state.isCleanScanning
-            ) {
-                Task {
-                    await state.scanSystemJunk(
-                        includeSystem: state.cleanIncludeSystem,
-                        externalVolume: selectedExternalVolume
-                    )
-                }
-            }
-            .padding(.bottom, DS.Space.md)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, DS.Space.page)
     }
 
     // MARK: - Active Scan / Clean Pulse
@@ -195,8 +126,8 @@ struct SystemJunkView: View {
                 color: summary.succeeded ? DS.Colors.success : DS.Colors.warning,
                 secondaryColor: DS.Colors.brandSecondary,
                 lineWidth: 12,
-                valueText: "✓",
-                labelText: "Cleaned",
+                valueText: summary.succeeded ? "✓" : "!",
+                labelText: summary.succeeded ? "Cleaned" : "Incomplete",
                 size: 132
             )
             Text(summary.heading)
@@ -213,16 +144,16 @@ struct SystemJunkView: View {
                     .frame(maxWidth: 640)
             }
             Spacer()
-            DSCircularActionOrb(title: "Scan", subtitle: "Again", section: .systemJunk) {
+            DSScanButton(title: "Scan again", section: .systemJunk) {
                 state.cleanLastSummary = nil
                 Task {
                     await state.scanSystemJunk(
-                        includeSystem: state.cleanIncludeSystem,
-                        externalVolume: selectedExternalVolume
+                        includeSystem: state.reviewedScope.includeSystem,
+                        externalVolume: state.reviewedScope.externalVolume
                     )
                 }
             }
-            .padding(.bottom, DS.Space.md)
+            .padding(.bottom, DS.Space.xxl)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(DS.Space.page)
@@ -252,10 +183,10 @@ struct SystemJunkView: View {
         }
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: DS.Space.lg) {
+            LazyVStack(alignment: .leading, spacing: DS.Space.lg) {
                 DSPageHeader(
                     title: "Cleanup Preview",
-                    subtitle: "Review detected junk below. Click the shield icon on any item to protect it forever.",
+                    subtitle: state.reviewedScope.label + " · Use the shield to keep an item.",
                     icon: NavigationSection.systemJunk.icon,
                     accent: NavigationSection.systemJunk.accentColor
                 ) {
@@ -263,33 +194,42 @@ struct SystemJunkView: View {
                         Button {
                             Task {
                                 await state.scanSystemJunk(
-                                    includeSystem: state.cleanIncludeSystem,
-                                    externalVolume: selectedExternalVolume
+                                    includeSystem: state.reviewedScope.includeSystem,
+                                    externalVolume: state.reviewedScope.externalVolume
                                 )
                             }
                         } label: {
                             Label("Rescan", systemImage: "arrow.clockwise")
                         }
+                        .disabled(state.isSmartScanning)
                         .buttonStyle(DSSecondaryButtonStyle(compact: true))
 
                         Button {
+                            confirmationDate = preview.generatedAt
                             showCleanConfirmation = true
                         } label: {
-                            Label("Clean \(preview.potentialLabel)", systemImage: "sparkles")
+                            Label("Clean all · \(preview.potentialLabel)", systemImage: "sparkles")
                         }
                         .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.systemJunk.accentColor, compact: true))
+                        .disabled(preview.categories.isEmpty || state.isSmartScanning)
                     }
                 }
 
+                HStack {
+                    Button("Change scan options") { state.resetCleanup() }
+                        .buttonStyle(.link).disabled(state.isSmartScanning)
+                    Spacer()
+                    if preview.categories.isEmpty { Text("No unprotected items found.") }
+                }
                 // Donut Chart Breakdown
                 DSTokenCard(padding: DS.Space.xl, accentGlow: NavigationSection.systemJunk.accentColor) {
                     VStack(alignment: .leading, spacing: DS.Space.md) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Visual Junk Breakdown")
+                                Text("Space by category")
                                     .font(DS.Font.sectionTitle)
                                     .foregroundStyle(.white)
-                                Text("Click any category in the legend to filter the list below.")
+                                Text("Filters change the list only. Cleanup includes all unprotected categories.")
                                     .font(DS.Font.caption)
                                     .foregroundStyle(DS.Colors.textSecondary)
                             }
@@ -337,13 +277,14 @@ struct SystemJunkView: View {
 
                 if filteredCategories.isEmpty {
                     DSTokenCard(padding: DS.Space.xl) {
-                        Text(preview.categories.isEmpty ? "Your Mac is already clean!" : "No items match your filter.")
+                        Text(preview.categories.isEmpty ? "No items found for this scan." : "No items match your filter.")
                             .font(DS.Font.body)
                             .foregroundStyle(DS.Colors.textSecondary)
                             .frame(maxWidth: .infinity)
                     }
                 } else {
-                    ForEach(Array(filteredCategories.enumerated()), id: \.element.id) { idx, group in
+                    ForEach(filteredCategories) { group in
+                        let idx = preview.categories.firstIndex(where: { $0.id == group.id }) ?? 0
                         categoryCard(group, maxBytes: max(1, preview.totalBytes), color: DS.Colors.chartColor(at: idx))
                     }
                 }
@@ -417,7 +358,7 @@ struct SystemJunkView: View {
                     Rectangle().fill(DS.Surface.borderSubtle).frame(height: 1)
                     let maxItemBytes = max(1, group.items.first?.estimatedBytes ?? 1)
                     LazyVStack(alignment: .leading, spacing: DS.Space.xs) {
-                        ForEach(group.items.prefix(120)) { item in
+                        ForEach(group.items) { item in
                             HStack(spacing: DS.Space.sm) {
                                 AppIconView(path: item.path, size: 22)
                                 VStack(alignment: .leading, spacing: 2) {

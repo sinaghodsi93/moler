@@ -70,3 +70,18 @@ struct CleanRunSummary: Equatable {
     let rawOutput: String
     let succeeded: Bool
 }
+
+/// A reviewed scan owns its target even after its view has been dismissed.
+struct CleanupScope: Equatable {
+    let includeSystem: Bool
+    let externalVolume: String?
+
+    init(includeSystem: Bool, externalVolume: String?) {
+        self.externalVolume = externalVolume
+        self.includeSystem = includeSystem && externalVolume == nil
+    }
+
+    var label: String {
+        externalVolume ?? (includeSystem ? "This Mac including system caches" : "This Mac")
+    }
+}

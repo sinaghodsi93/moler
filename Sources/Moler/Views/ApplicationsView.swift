@@ -28,7 +28,7 @@ struct ApplicationsView: View {
             VStack(alignment: .leading, spacing: DS.Space.md) {
                 DSPageHeader(
                     title: "Applications",
-                    subtitle: "Remove apps cleanly with every leftover file, or strip unused Intel slices on Apple Silicon.",
+                    subtitle: "Review app data before uninstalling or slimming apps.",
                     icon: NavigationSection.applications.icon,
                     accent: NavigationSection.applications.accentColor
                 ) {
@@ -58,6 +58,7 @@ struct ApplicationsView: View {
             permanentDelete = !state.preferences.defaultUseTrashForUninstall
             await state.loadInstalledApps()
         }
+        .onDisappear { state.stopSizingApps() }
         .onChange(of: activeTab) { _, newTab in
             if newTab == .slimmer && state.slimCandidates.isEmpty && !state.isScanningSlim {
                 Task { await state.scanSlimCandidates() }
@@ -340,7 +341,7 @@ struct ApplicationsView: View {
                     Divider()
 
                     VStack(alignment: .leading, spacing: DS.Space.xs) {
-                        Text("DATA REMOVAL MODE")
+                        Text("Data to remove")
                             .font(DS.Font.micro)
                             .foregroundStyle(DS.Colors.textMuted)
                         Picker("", selection: $dataMode) {
@@ -372,14 +373,14 @@ struct ApplicationsView: View {
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.danger))
-                    .disabled(state.isUninstalling)
+                    .disabled(state.isUninstalling || state.isPreviewingUninstall || state.uninstallPreview?.appPath != app.path)
                 }
             }
 
             DSTokenCard(padding: DS.Space.md) {
                 VStack(alignment: .leading, spacing: DS.Space.sm) {
                     HStack {
-                        Label("Detected App Footprint & Leftovers", systemImage: "doc.on.doc.fill")
+                        Label("App files and leftovers", systemImage: "doc.on.doc.fill")
                             .font(DS.Font.cardTitle)
                         Spacer()
                         if state.isPreviewingUninstall {

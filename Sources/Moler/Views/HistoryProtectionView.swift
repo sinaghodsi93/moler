@@ -16,7 +16,7 @@ struct HistoryProtectionView: View {
             VStack(alignment: .leading, spacing: DS.Space.md) {
                 DSPageHeader(
                     title: "Protection & History",
-                    subtitle: "Control protected caches and inspect your cleanup audit history.",
+                    subtitle: "Choose what to keep and review past cleanups.",
                     icon: NavigationSection.historyProtection.icon,
                     accent: NavigationSection.historyProtection.accentColor
                 ) {
@@ -65,7 +65,7 @@ struct HistoryProtectionView: View {
         let protectedCount = state.whitelistEntries.filter(\.isProtected).count
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: DS.Space.md) {
+            LazyVStack(alignment: .leading, spacing: DS.Space.md) {
                 DSTokenCard(padding: DS.Space.lg, accentGlow: NavigationSection.historyProtection.accentColor) {
                     HStack(spacing: DS.Space.md) {
                         DSVisualRingGauge(

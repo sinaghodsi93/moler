@@ -7,66 +7,32 @@ struct CommandResult {
     let exitCode: Int32
 }
 
-private final class ProcessOutputBuffer: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stdoutData = Data()
-    private var stderrData = Data()
-    private var lineBuffer = ""
+/// Read each pipe to EOF on its own queue. Process termination can arrive
+/// before the final data callback, so wait for both readers before returning.
+private final class PipeCapture: @unchecked Sendable {
+    private(set) var data = Data()
 
-    func appendStdout(_ chunk: Data, onLine: (@Sendable (String) -> Void)?) {
-        var emitted: [String] = []
-        lock.lock()
-        stdoutData.append(chunk)
-        if onLine != nil, let text = String(data: chunk, encoding: .utf8) {
-            lineBuffer += text
-            let parts = lineBuffer.components(separatedBy: .newlines)
-            if parts.count > 1 {
-                for line in parts.dropLast() {
-                    let clean = ShellRunner.stripANSI(line).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !clean.isEmpty {
-                        emitted.append(clean)
-                    }
+    func drain(_ handle: FileHandle, onLine: (@Sendable (String) -> Void)?) {
+        var start = 0
+        func emit(_ end: Int) {
+            guard let onLine, start < end else { return }
+            let line = String(decoding: data[start..<end], as: UTF8.self)
+            let cleaned = ShellRunner.stripANSI(line).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !cleaned.isEmpty { onLine(cleaned) }
+        }
+        while true {
+            let chunk = handle.availableData
+            if chunk.isEmpty { break }
+            let offset = data.count
+            data.append(chunk)
+            if onLine != nil {
+                for index in offset..<data.count where data[index] == 10 || data[index] == 13 {
+                    emit(index)
+                    start = index + 1
                 }
-                lineBuffer = parts.last ?? ""
             }
         }
-        lock.unlock()
-        if let onLine {
-            for line in emitted { onLine(line) }
-        }
-    }
-
-    func appendStderr(_ chunk: Data) {
-        lock.lock()
-        stderrData.append(chunk)
-        lock.unlock()
-    }
-
-    func finish(remainingOut: Data, remainingErr: Data, onLine: (@Sendable (String) -> Void)?) -> (String, String) {
-        var trailingLine: String?
-        lock.lock()
-        if !remainingOut.isEmpty {
-            stdoutData.append(remainingOut)
-            if onLine != nil, let text = String(data: remainingOut, encoding: .utf8) {
-                lineBuffer += text
-            }
-        }
-        if !remainingErr.isEmpty {
-            stderrData.append(remainingErr)
-        }
-        if onLine != nil, !lineBuffer.isEmpty {
-            let clean = ShellRunner.stripANSI(lineBuffer).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !clean.isEmpty {
-                trailingLine = clean
-            }
-        }
-        let finalOut = String(data: stdoutData, encoding: .utf8) ?? ""
-        let finalErr = String(data: stderrData, encoding: .utf8) ?? ""
-        lock.unlock()
-        if let onLine, let trailingLine {
-            onLine(trailingLine)
-        }
-        return (finalOut, finalErr)
+        emit(data.count)
     }
 }
 
@@ -108,55 +74,32 @@ enum ShellRunner {
 
             let stdoutPipe = Pipe()
             let stderrPipe = Pipe()
-            let stdinPipe = Pipe()
             process.standardOutput = stdoutPipe
             process.standardError = stderrPipe
-            process.standardInput = stdinPipe
+            process.standardInput = FileHandle.nullDevice
 
-            let outputBuffer = ProcessOutputBuffer()
-
-            stdoutPipe.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if chunk.isEmpty {
-                    handle.readabilityHandler = nil
-                    return
-                }
-                outputBuffer.appendStdout(chunk, onLine: onLine)
-            }
-
-            stderrPipe.fileHandleForReading.readabilityHandler = { handle in
-                let chunk = handle.availableData
-                if chunk.isEmpty {
-                    handle.readabilityHandler = nil
-                    return
-                }
-                outputBuffer.appendStderr(chunk)
-            }
-
-            process.terminationHandler = { proc in
-                stdoutPipe.fileHandleForReading.readabilityHandler = nil
-                stderrPipe.fileHandleForReading.readabilityHandler = nil
-
-                let remainingOut = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-                let remainingErr = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-                let (finalOut, finalErr) = outputBuffer.finish(
-                    remainingOut: remainingOut,
-                    remainingErr: remainingErr,
-                    onLine: onLine
-                )
-
-                continuation.resume(returning: CommandResult(
-                    stdout: finalOut,
-                    stderr: finalErr,
-                    exitCode: proc.terminationStatus
-                ))
-            }
-
+            let group = DispatchGroup()
+            let stdout = PipeCapture()
+            let stderr = PipeCapture()
+            // Install the exit observer before launch. Waiting on an unrelated
+            // worker's run loop after EOF can miss a short-lived child's exit.
+            group.enter()
+            process.terminationHandler = { _ in group.leave() }
             do {
                 try process.run()
-                // Close stdin immediately so non-interactive commands never block on read
-                try? stdinPipe.fileHandleForWriting.close()
+                let queue = DispatchQueue.global(qos: .userInitiated)
+                queue.async(group: group) { stdout.drain(stdoutPipe.fileHandleForReading, onLine: onLine) }
+                queue.async(group: group) { stderr.drain(stderrPipe.fileHandleForReading, onLine: nil) }
+                group.notify(queue: queue) {
+                    continuation.resume(returning: CommandResult(
+                        stdout: String(decoding: stdout.data, as: UTF8.self),
+                        stderr: String(decoding: stderr.data, as: UTF8.self),
+                        exitCode: process.terminationStatus
+                    ))
+                }
             } catch {
+                process.terminationHandler = nil
+                group.leave()
                 continuation.resume(throwing: error)
             }
         }

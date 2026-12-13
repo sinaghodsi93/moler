@@ -11,7 +11,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: DS.Space.lg) {
                 DSPageHeader(
                     title: "Settings",
-                    subtitle: "Control startup behavior, Menu Bar telemetry, safety defaults, Touch ID, and the Mole cleaning engine.",
+                    subtitle: "Manage startup, monitoring, permissions and the Mole engine.",
                     icon: NavigationSection.settings.icon,
                     accent: NavigationSection.settings.accentColor
                 ) {

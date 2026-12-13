@@ -6,407 +6,207 @@ struct SmartCareView: View {
     var body: some View {
         Group {
             if state.isSmartScanning {
-                scanningStage
-            } else if state.smartScanCompletedAt != nil {
-                resultsStage
-            } else {
-                welcomeHeroStage
-            }
-        }
-    }
-
-    // MARK: - Moler "CleanMyMac+" Welcome Hero Stage
-
-    private var welcomeHeroStage: some View {
-        ZStack {
-            // Top-right "Mac Pulse" live telemetry capsule (isolated leaf view so SmartCareView stays idle)
-            VStack {
-                HStack {
-                    Spacer()
-                    SmartCarePulsePill(telemetry: state.telemetry) {
-                        withAnimation(DS.Motion.snappy) { state.selectedSection = .systemHealth }
-                    }
-                }
-                .padding(.top, DS.Space.lg)
-                .padding(.horizontal, DS.Space.xl)
-                Spacer()
-            }
-
-            VStack(spacing: 0) {
-                Spacer(minLength: 42)
-
-                DSMolerHeroArtwork(
-                    pose: .sweeping,
-                    size: 214,
-                    glowColor: DS.Colors.brandPrimary
-                )
-                .padding(.bottom, DS.Space.sm)
-
-                Text("Welcome back!")
-                    .font(DS.Font.heroTitle)
-                    .foregroundStyle(.white)
-
-                Text("One intelligent sweep across caches, maintenance, installers & dev clutter.")
-                    .font(DS.Font.heroSubtitle)
-                    .foregroundStyle(DS.Colors.textSecondary)
-                    .padding(.top, DS.Space.xs)
-
-                Spacer(minLength: 18)
-
-                // Symmetrical Orbital Command Arc: Satellite — Circular Scan Orb — Satellite
-                HStack(spacing: DS.Space.lg) {
-                    satelliteQuickButton(title: "Space Lens", icon: "magnifyingglass.circle.fill", accent: DS.Colors.teal) {
-                        withAnimation(DS.Motion.snappy) { state.selectedSection = .spaceLens }
-                    }
-
-                    DSCircularActionOrb(
-                        title: "Scan",
-                        subtitle: "Smart Care",
-                        section: .smartCare,
-                        isLoading: state.isSmartScanning
-                    ) {
-                        Task { await state.runSmartScan() }
-                    }
-
-                    satelliteQuickButton(title: "App Slimmer", icon: "scissors", accent: DS.Colors.coral) {
-                        withAnimation(DS.Motion.snappy) { state.selectedSection = .applications }
-                    }
-                }
-                .padding(.bottom, DS.Space.md)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .padding(.horizontal, DS.Space.page)
-
-            // Bottom corner utilities
-            VStack {
-                Spacer()
-                HStack {
-                    if !state.hasFullDiskAccess {
-                        Button {
-                            state.openFullDiskAccessSettings()
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "lock.shield.fill")
-                                    .foregroundStyle(DS.Colors.warning)
-                                Text("Grant Full Disk Access")
-                                    .font(DS.Font.captionStrong)
-                                    .foregroundStyle(DS.Colors.textSecondary)
-                                    .lineLimit(1)
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, DS.Space.sm)
-                            .padding(.vertical, 6)
-                            .background(Color.white.opacity(0.07), in: Capsule())
-                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
+                WorkshopScene(section: .smartCare, headline: "Checking\nyour Mac…",
+                              explanation: state.smartScanStep,
+                              tip: "You can explore other sections during a scan. Come back here for the results.") {
+                    Label("Read-only scan", systemImage: "checkmark.shield")
+                        .font(DS.Font.bodyStrong).foregroundStyle(DS.Colors.brandPrimary)
+                } footer: {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Step \(min(3, state.smartScanCompletedStages + 1)) of 3")
+                            .font(DS.Font.sectionTitle)
+                        HStack(spacing: 12) {
+                            scanStage("Caches", 0, error: state.cleanError != nil)
+                            scanStage("Maintenance", 1, error: state.optimizeError != nil)
+                            scanStage("Storage", 2, error: false)
                         }
-                        .buttonStyle(.plain)
-                    }
-                    Spacer()
-                    HStack(spacing: 5) {
-                        Text("powered by")
-                            .foregroundStyle(DS.Colors.textMuted)
-                        Text("Mole v\(state.envInfo.version)")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(DS.Colors.textSecondary)
-                    }
-                    .font(DS.Font.caption)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
+                    }.padding(.bottom, 20)
                 }
-                .padding(.horizontal, DS.Space.xl)
-                .padding(.bottom, DS.Space.md)
+            } else if let date = state.smartScanCompletedAt {
+                results(date)
+            } else {
+                welcome
             }
-        }
-    }
-
-    private func satelliteQuickButton(title: String, icon: String, accent: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: DS.Space.xs) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(accent)
-                Text(title)
-                    .font(DS.Font.captionStrong)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, DS.Space.md)
-            .padding(.vertical, 9)
-            .background(Color.white.opacity(0.08), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-
-    // MARK: - Active Scanning Stage
-
-    private var scanningStage: some View {
-        VStack(spacing: DS.Space.lg) {
-            Spacer()
-            DSScanRadarPulse(
-                accent: DS.Colors.brandPrimary,
-                icon: "sparkles",
-                title: "Scanning your Mac...",
-                subtitle: state.smartScanStep,
-                mascotPose: .sweeping,
-                progress: state.smartScanProgress,
-                stageLabels: ["System Junk", "Maintenance", "Clutter"],
-                completedStages: state.smartScanCompletedStages
-            )
-            Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(DS.Space.page)
     }
 
-    // MARK: - Post-Scan Visual Results Stage
+    private func scanStage(_ name: String, _ index: Int, error: Bool) -> some View {
+        let done = state.smartScanCompletedStages > index
+        let current = state.smartScanCompletedStages == index
+        let tint = done && error ? DS.Colors.warning : DS.Colors.brandPrimary
+        return VStack(alignment: .leading, spacing: 10) {
+            Capsule().fill(done ? tint : current ? tint.opacity(0.55) : DS.Surface.track).frame(height: 5)
+            Label(name, systemImage: done ? (error ? "exclamationmark.triangle" : "checkmark.circle.fill") : current ? "magnifyingglass" : "circle")
+                .foregroundStyle(done || current ? tint : DS.Colors.textMuted).font(DS.Font.bodyStrong)
+        }
+    }
 
-    private var resultsStage: some View {
-        let junkBytes = state.cleanPreview?.totalBytes ?? 0
-        let clutterBytes = state.installers.reduce(Int64(0)) { $0 + $1.sizeBytes }
-            + state.purgeArtifacts.reduce(Int64(0)) { $0 + $1.sizeBytes }
-        let totalReclaimable = junkBytes + clutterBytes
-        let score = state.status?.healthScore ?? 0
+    private var scanButton: some View {
+        DSScanButton(title: state.smartScanCompletedAt == nil ? "Scan my Mac" : "Scan again",
+                     section: .smartCare, isDisabled: !state.canStartSmartScan) {
+            Task { await state.runSmartScan() }
+        }
+        .help("Check for files and maintenance tasks without removing anything")
+    }
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: DS.Space.lg) {
-                // Summary Hero Card
-                DSTokenCard(padding: DS.Space.xl, accentGlow: DS.Colors.brandPrimary) {
-                    HStack(spacing: DS.Space.xl) {
-                        DSVisualRingGauge(
-                            progress: Double(score) / 100.0,
-                            color: DS.Colors.health(for: score),
-                            secondaryColor: DS.Colors.brandSecondary,
-                            lineWidth: 11,
-                            valueText: "\(score)",
-                            labelText: state.status?.healthScoreMsg ?? "Healthy",
-                            size: 116
-                        )
-
-                        VStack(alignment: .leading, spacing: DS.Space.xs) {
-                            HStack(spacing: DS.Space.sm) {
-                                Text("Smart Care Complete")
-                                    .font(DS.Font.pageTitle)
-                                    .foregroundStyle(.white)
-                                if let completedAt = state.smartScanCompletedAt {
-                                    DSStatusPill(
-                                        text: "Checked \(completedAt.formatted(date: .omitted, time: .shortened))",
-                                        color: DS.Colors.slate,
-                                        icon: "clock"
-                                    )
-                                }
-                            }
-                            Text(
-                                totalReclaimable > 0
-                                    ? "Found \(DS.Format.bytes(totalReclaimable)) of safe reclaimable space across junk caches, installers & dev artifacts."
-                                    : "Checked caches, 19 maintenance routines, installers & dev folders — nothing significant to clean."
-                            )
-                            .font(DS.Font.body)
-                            .foregroundStyle(DS.Colors.textSecondary)
-
-                            HStack(spacing: DS.Space.sm) {
-                                Button {
-                                    state.selectedSection = .systemJunk
-                                } label: {
-                                    Label("Review Cleanup", systemImage: "sparkles")
-                                }
-                                .buttonStyle(DSPrimaryButtonStyle(tint: DS.Colors.brandPrimary, compact: true))
-
-                                Button {
-                                    Task { await state.runSmartScan() }
-                                } label: {
-                                    Label("Scan Again", systemImage: "arrow.clockwise")
-                                }
-                                .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                            }
-                            .padding(.top, DS.Space.xxs)
-                        }
-                        Spacer()
-                    }
-                }
-
-                // 4 Care Module Result Cards
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: DS.Space.md), GridItem(.flexible(), spacing: DS.Space.md)], spacing: DS.Space.md) {
-                    careResultCard(
-                        section: .systemJunk,
-                        metric: state.cleanPreview?.potentialLabel ?? "Clean",
-                        detail: state.cleanPreview.map { "\($0.totalItems) items in \($0.categories.count) categories" } ?? "No significant junk found",
-                        cta: "Review Junk"
-                    )
-
-                    let appliedCount = state.optimizeTasks.filter { $0.lastOutcome == .applied }.count
-                    let attentionCount = state.optimizeTasks.filter { $0.lastOutcome == .attention || $0.lastOutcome == .failed }.count
-                    let checkedCount = state.optimizeTasks.filter { $0.lastOutcome != .idle && $0.lastOutcome != .skipped }.count
-                    let perfMetric: String = {
-                        if attentionCount > 0 { return "\(attentionCount) Attention" }
-                        if appliedCount > 0 { return "\(appliedCount) Ready" }
-                        if checkedCount > 0 { return "\(checkedCount) Optimal" }
-                        return "Not Checked"
-                    }()
-                    careResultCard(
-                        section: .performance,
-                        metric: perfMetric,
-                        detail: checkedCount > 0
-                            ? "\(checkedCount) of \(state.optimizeTasks.count) macOS maintenance routines checked"
-                            : "Run a preview in Performance to inspect all 19 routines",
-                        cta: "Open Performance"
-                    )
-
-                    careResultCard(
-                        section: .clutter,
-                        metric: clutterBytes > 0 ? DS.Format.bytes(clutterBytes) : "Clean",
-                        detail: "\(state.installers.count) installer(s) · \(state.purgeArtifacts.count) project build folder(s)",
-                        cta: "Inspect Clutter"
-                    )
-
-                    let diskFree = state.status?.primaryDisk.map { DS.Format.bytes($0.freeBytes) } ?? "—"
-                    careResultCard(
-                        section: .spaceLens,
-                        metric: "\(diskFree) free",
-                        detail: "Explore folders visually with the interactive Space Lens map",
-                        cta: "Open Space Lens"
-                    )
-                }
-
-                // Startup Disk Breakdown Bar
-                if let disk = state.status?.primaryDisk {
-                    storageBarCard(disk, junkBytes: junkBytes, clutterBytes: clutterBytes)
-                }
+    private var welcome: some View {
+        WorkshopScene(section: .smartCare, headline: "Make room\non your Mac.",
+                      explanation: "Find old installers, caches and build files. You choose what to remove.",
+                      tip: "To keep a file out of future cleanups, select the shield beside it in Cleanup.") {
+            VStack(alignment: .leading, spacing: 12) {
+                scanButton
+                Label(state.canStartSmartScan ? "Scanning won’t delete files" : "Waiting for other tasks",
+                      systemImage: "checkmark.shield")
+                    .font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
             }
-            .padding(DS.Space.page)
-            .padding(.top, DS.Space.md)
-        }
-    }
-
-    private func careResultCard(section: NavigationSection, metric: String, detail: String, cta: String) -> some View {
-        Button {
-            withAnimation(DS.Motion.snappy) { state.selectedSection = section }
-        } label: {
-            DSTokenCard(padding: DS.Space.lg, accentGlow: section.accentColor, interactive: true) {
-                VStack(alignment: .leading, spacing: DS.Space.sm) {
-                    HStack(spacing: DS.Space.sm) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: DS.Radius.sm, style: .continuous)
-                                .fill(section.accentColor.opacity(0.24))
-                                .frame(width: 38, height: 38)
-                            Image(systemName: section.icon)
-                                .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(.white)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(section.rawValue)
-                                .font(DS.Font.cardTitle)
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(section.subtitle)
-                                .font(DS.Font.caption)
-                                .foregroundStyle(DS.Colors.textSecondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: DS.Space.xs)
-                        Text(metric)
-                            .font(DS.Font.metricMedium)
-                            .monospacedDigit()
-                            .foregroundStyle(section.accentColor)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.72)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .layoutPriority(1)
-                    }
-
-                    Text(detail)
-                        .font(DS.Font.caption)
-                        .foregroundStyle(DS.Colors.textSecondary)
-                        .lineLimit(2)
-
-                    HStack {
-                        Spacer()
-                        HStack(spacing: 4) {
-                            Text(cta)
-                            Image(systemName: "arrow.right")
-                        }
-                        .font(DS.Font.captionStrong)
-                        .foregroundStyle(.white)
-                    }
-                }
-            }
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func storageBarCard(_ disk: DiskInfo, junkBytes: Int64, clutterBytes: Int64) -> some View {
-        let total = Double(disk.total ?? 1)
-        let used = Double(disk.used ?? 0)
-        let free = Double(disk.freeBytes)
-        let activeUsed = max(0, used - Double(junkBytes) - Double(clutterBytes))
-
-        var items: [DSSegmentedBarItem] = [
-            DSSegmentedBarItem(id: "used", label: "macOS & Active Files", value: activeUsed, valueText: DS.Format.bytes(Int64(activeUsed)), color: DS.Colors.brandPrimary)
-        ]
-        if junkBytes > 0 {
-            items.append(DSSegmentedBarItem(id: "junk", label: "System Junk", value: Double(junkBytes), valueText: DS.Format.bytes(junkBytes), color: DS.Colors.brandSecondary))
-        }
-        if clutterBytes > 0 {
-            items.append(DSSegmentedBarItem(id: "clutter", label: "My Clutter", value: Double(clutterBytes), valueText: DS.Format.bytes(clutterBytes), color: DS.Colors.violet))
-        }
-        items.append(DSSegmentedBarItem(id: "free", label: "Available", value: free, valueText: DS.Format.bytes(Int64(free)), color: DS.Colors.success))
-
-        return DSTokenCard(padding: DS.Space.md) {
-            VStack(alignment: .leading, spacing: DS.Space.sm) {
+        } footer: {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label("Macintosh HD Storage", systemImage: "internaldrive.fill")
-                        .font(DS.Font.cardTitle)
-                        .foregroundStyle(.white)
+                    Text("Your Mac").font(DS.Font.sectionTitle)
                     Spacer()
-                    Text("\(DS.Format.bytes(disk.used ?? 0)) of \(DS.Format.bytes(disk.total ?? 0))")
-                        .font(DS.Font.captionStrong.monospacedDigit())
-                        .foregroundStyle(DS.Colors.textSecondary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
+                    Button { state.selectedSection = .historyProtection } label: {
+                        Label("Protection & history", systemImage: "shield")
+                    }.buttonStyle(.plain).font(DS.Font.captionStrong).foregroundStyle(DS.Colors.textSecondary)
                 }
-                DSSegmentedStorageBar(items: items, totalValue: total)
+                MacReadings(telemetry: state.telemetry) { state.selectedSection = $0 }
+                if !state.hasFullDiskAccess {
+                    Button { state.openFullDiskAccessSettings() } label: {
+                        Label("Some folders are private. Review Full Disk Access in Settings.", systemImage: "lock")
+                            .font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
+                    }.buttonStyle(.plain)
+                }
             }
         }
+    }
+
+    private func results(_ date: Date) -> some View {
+        let clutter = state.installers.reduce(Int64(0)) { $0 + $1.sizeBytes }
+            + state.purgeArtifacts.reduce(Int64(0)) { $0 + $1.sizeBytes }
+        let junk = state.cleanPreview?.totalBytes ?? 0
+        let partial = state.smartScanIncomplete
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    Label(partial ? "Some checks need attention" : "Scan complete",
+                          systemImage: partial ? "exclamationmark.triangle" : "checkmark.circle.fill")
+                        .foregroundStyle(partial ? DS.Colors.warning : DS.Colors.brandPrimary)
+                        .font(DS.Font.sectionTitle)
+                    Text(date, style: .time).foregroundStyle(DS.Colors.textMuted)
+                    Spacer()
+                    scanButton
+                }
+                HStack(spacing: 22) {
+                    if let score = state.status?.healthScore {
+                        DSVisualRingGauge(progress: Double(score) / 100, color: DS.Colors.health(for: score),
+                                          secondaryColor: DS.Colors.brandSecondary, lineWidth: 8,
+                                          valueText: String(score), labelText: "Health", size: 92)
+                    }
+                    VStack(alignment: .leading, spacing: 5) {
+                    Text("\(DS.Format.bytes(junk + clutter)) to review")
+                        .font(DS.Font.heroTitle)
+                    Text("Estimated from caches, installers and build files. Nothing was deleted.")
+                        .font(DS.Font.body).foregroundStyle(DS.Colors.textSecondary)
+                    }
+                }.padding(.vertical, 8)
+                VStack(spacing: 1) {
+                    resultRow(.systemJunk, "Cleanup", state.cleanError ?? "Review caches and logs, or protect files you want to keep.",
+                              state.cleanPreview?.potentialLabel ?? "Retry scan")
+                    resultRow(.clutter, "Installers & Builds", "Review old downloads and generated project files.", clutter == 0 ? "No files found" : DS.Format.bytes(clutter))
+                    resultRow(.performance, "Maintenance", state.optimizeError ?? "Choose which maintenance tasks to run.",
+                              state.optimizeSummary?.succeeded == true ? "Review tasks" : "Check again")
+                }.clipShape(RoundedRectangle(cornerRadius: 18))
+                MacReadings(telemetry: state.telemetry) { state.selectedSection = $0 }
+            }.padding(DS.Space.page)
+        }
+    }
+
+    private func resultRow(_ section: NavigationSection, _ title: String, _ detail: String, _ action: String) -> some View {
+        Button { state.selectedSection = section } label: {
+            HStack(spacing: 14) {
+                Image(systemName: section.icon).font(.title3)
+                    .foregroundStyle(section.accentColor).frame(width: 38, height: 38)
+                    .background(section.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(DS.Font.sectionTitle)
+                    Text(detail).font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary).lineLimit(2)
+                }
+                Spacer()
+                Text(action).font(DS.Font.bodyStrong).foregroundStyle(section.accentColor)
+                Image(systemName: "chevron.right").foregroundStyle(DS.Colors.textMuted)
+            }.padding(17).background(DS.Surface.card).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
 }
 
-private struct SmartCarePulsePill: View {
+private struct MacReadings: View {
     let telemetry: TelemetryStore
-    let onTap: () -> Void
+    let navigate: (NavigationSection) -> Void
 
     var body: some View {
-        if let snap = telemetry.status {
-            Button(action: onTap) {
-                HStack(spacing: DS.Space.sm) {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(DS.Colors.health(for: snap.healthScore ?? 85))
-                            .frame(width: 7, height: 7)
-                        Text("Health \(snap.healthScore ?? 0)")
-                            .font(DS.Font.captionStrong.monospacedDigit())
-                    }
-                    Rectangle().fill(Color.white.opacity(0.16)).frame(width: 1, height: 12)
-                    if let cpu = snap.cpu?.usage {
-                        Text(String(format: "CPU %.0f%%", cpu))
-                            .font(DS.Font.caption.monospacedDigit())
-                            .foregroundStyle(DS.Colors.textSecondary)
-                    }
-                    if let mem = snap.memory?.usedPercent {
-                        Text(String(format: "RAM %.0f%%", mem))
-                            .font(DS.Font.caption.monospacedDigit())
-                            .foregroundStyle(DS.Colors.textSecondary)
+        let disk = telemetry.status?.primaryDisk
+        let cpu = telemetry.status?.cpu?.usage
+        let memory = telemetry.status?.memory?.usedPercent
+        HStack(spacing: 0) {
+            reading("Free space", disk.map { DS.Format.bytes($0.freeBytes) } ?? "—", .spaceLens, DS.Colors.teal) {
+                ZStack {
+                    Circle().stroke(DS.Surface.track, lineWidth: 5)
+                    Circle().trim(from: 0, to: min(1, max(0, 1 - (disk?.usedPercent ?? 100) / 100)))
+                        .stroke(DS.Colors.teal.gradient, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "internaldrive.fill").font(.caption)
+                }.frame(width: 38, height: 38)
+            }
+            Divider().frame(height: 42)
+            reading("CPU usage", format(cpu), .systemHealth, DS.Colors.brandSecondary) {
+                if telemetry.cpuHistory.count > 1 {
+                    DSLiveAreaChart(values: Array(telemetry.cpuHistory.suffix(16)), maxValue: 100,
+                                    color: DS.Colors.brandSecondary)
+                        .frame(width: 54, height: 32)
+                } else {
+                    Image(systemName: "cpu").font(.title)
+                }
+            }
+            Divider().frame(height: 42)
+            reading("Memory used", format(memory), .systemHealth, DS.Colors.violet) {
+                HStack(spacing: 2) {
+                    ForEach(0..<10, id: \.self) { index in
+                        Capsule().fill(Double(index) * 10 < (memory ?? 0) ? DS.Colors.violet : DS.Surface.track)
+                            .frame(width: 3, height: 27)
                     }
                 }
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, DS.Space.sm + 2)
-                .padding(.vertical, 7)
-                .background(Color.white.opacity(0.08), in: Capsule())
-                .overlay(Capsule().strokeBorder(DS.Surface.borderSubtle, lineWidth: 1))
             }
-            .buttonStyle(.plain)
         }
+        .background(DS.Surface.card, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(DS.Surface.borderSubtle))
+    }
+
+    private func format(_ percent: Double?) -> String {
+        percent.map { String(format: "%.0f%%", $0) } ?? "—"
+    }
+
+    private func reading<Graphic: View>(_ title: String, _ value: String, _ section: NavigationSection,
+                                        _ color: Color, @ViewBuilder graphic: () -> Graphic) -> some View {
+        Button { navigate(section) } label: {
+            HStack(spacing: 10) {
+                graphic().foregroundStyle(color).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(DS.Font.captionStrong).foregroundStyle(DS.Colors.textSecondary)
+                    Text(value).font(DS.Font.metricMedium.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 82)
+            .contentShape(Rectangle())
+        }.buttonStyle(ReadingStyle()).help("Open " + section.rawValue)
+    }
+}
+
+private struct ReadingStyle: ButtonStyle {
+    @State private var hovering = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(.white.opacity(configuration.isPressed ? 0.13 : hovering ? 0.06 : 0),
+                        in: RoundedRectangle(cornerRadius: 18))
+            .onHover { hovering = $0 }
     }
 }

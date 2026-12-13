@@ -51,6 +51,7 @@ cp "$ROOT_DIR/Assets/MolerPeek3D.jpg" "$RESOURCES_DIR/MolerPeek3D.jpg"
 cp "$ROOT_DIR/Assets/MolerCleanup3D.jpg" "$RESOURCES_DIR/MolerCleanup3D.jpg"
 cp "$ROOT_DIR/Assets/MolerSpaceLens3D.jpg" "$RESOURCES_DIR/MolerSpaceLens3D.jpg"
 cp "$ROOT_DIR/Assets/MolerRAM3D.jpg" "$RESOURCES_DIR/MolerRAM3D.jpg"
+cp "$ROOT_DIR/Assets/"{Workshop,Observatory,SortingRoom}.jpg "$RESOURCES_DIR/"
 rm -rf "$ICONSET_DIR"
 
 echo "==> Bundling self-contained Universal Mole engine..."

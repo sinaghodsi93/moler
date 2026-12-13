@@ -13,6 +13,7 @@ let package = Package(
         .executableTarget(
             name: "Moler",
             path: "Sources/Moler"
-        )
+        ),
+        .testTarget(name: "MolerTests", dependencies: ["Moler"])
     ]
 )

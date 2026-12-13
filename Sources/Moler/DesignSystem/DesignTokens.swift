@@ -48,7 +48,7 @@ enum DS {
         static let pageTitle = SwiftUI.Font.system(size: 23, weight: .semibold, design: .rounded)
         static let sectionTitle = SwiftUI.Font.system(size: 15.5, weight: .semibold, design: .rounded)
         static let cardTitle = SwiftUI.Font.system(size: 14, weight: .semibold)
-        static let sidebarItem = SwiftUI.Font.system(size: 13.5, weight: .medium)
+        static let sidebarItem = SwiftUI.Font.system(size: 14, weight: .medium)
         static let body = SwiftUI.Font.system(size: 13, weight: .regular)
         static let bodyStrong = SwiftUI.Font.system(size: 13, weight: .semibold)
         static let caption = SwiftUI.Font.system(size: 12, weight: .regular)
@@ -73,8 +73,8 @@ enum DS {
         static let slate = Color(red: 0.66, green: 0.74, blue: 0.82)          // Brushed Titanium
 
         static let textPrimary = Color.white
-        static let textSecondary = Color.white.opacity(0.72)
-        static let textMuted = Color.white.opacity(0.46)
+        static let textSecondary = Color.white.opacity(0.79)
+        static let textMuted = Color.white.opacity(0.63)
 
         static let chartPalette: [Color] = [
             Color(red: 0.14, green: 0.88, blue: 0.78), // Mint

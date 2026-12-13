@@ -83,9 +83,13 @@ final class AppState {
     // Smart Care
     var isSmartScanning: Bool = false
     var smartScanStep: String = ""
-    var smartScanProgress: Double = 0
     var smartScanCompletedStages: Int = 0
     var smartScanCompletedAt: Date?
+    var smartScanIncomplete = false
+    var canStartSmartScan: Bool {
+        envInfo.isInstalled && !isSmartScanning && !isCleanScanning && !isCleanRunning
+            && !isOptimizeRunning && !isScanningInstallers && !isScanningPurge
+    }
 
     // Free Up RAM
     var isFreeingRAM: Bool = false
@@ -95,7 +99,16 @@ final class AppState {
     var cleanIncludeSystem: Bool = false
     var isCleanScanning: Bool = false
     var isCleanRunning: Bool = false
-    var cleanPreview: CleanPreviewReport?
+    private(set) var cleanPreview: CleanPreviewReport?
+    private(set) var reviewedScope = CleanupScope(includeSystem: false, externalVolume: nil)
+
+    func resetCleanup() {
+        guard !isCleanRunning, !isCleanScanning, !isSmartScanning else { return }
+        cleanPreview = nil
+        cleanLastSummary = nil
+        smartScanCompletedAt = nil
+        cleanError = nil
+    }
     var cleanLastSummary: CleanRunSummary?
     var cleanLiveLines: [String] = []
     var cleanError: String?
@@ -113,6 +126,7 @@ final class AppState {
     var isLoadingApps: Bool = false
     var selectedAppID: String?
     var uninstallPreview: UninstallPreviewInfo?
+    private var previewRequest = UUID()
     var isPreviewingUninstall: Bool = false
     var isUninstalling: Bool = false
     var uninstallLiveLines: [String] = []
@@ -125,6 +139,7 @@ final class AppState {
     var slimBannerMessage: String?
 
     // Space Lens (`mo analyze`)
+    var analyzingPath: String?
     var analyzeCurrentPath: String? = nil
     var analyzePathStack: [String?] = []
     var analyzeResponse: AnalyzeResponse?
@@ -196,6 +211,7 @@ final class AppState {
     }
 
     func stopAllBackgroundWork() {
+        stopSizingApps()
         statusWatcher.stop()
         nativeTimerTask?.cancel()
         nativeTimerTask = nil
@@ -218,9 +234,7 @@ final class AppState {
                 libexecPath: envInfo.libexecPath,
                 intervalSeconds: preferences.telemetryIntervalSeconds
             ) { [weak self] snapshot in
-                Task { @MainActor [weak self] in
-                    self?.telemetry.ingest(snapshot)
-                }
+                self?.telemetry.ingest(snapshot)
             }
             return
         }
@@ -228,18 +242,19 @@ final class AppState {
         // Release the 22 MB status-go process immediately when not viewing System Health / popover
         statusWatcher.stop()
 
+        let visibleDashboard = isMainWindowVisible && selectedSection == .smartCare
         let needsLightSampling = isMainWindowVisible || (preferences.showMenuBarExtra && preferences.menuBarMetric != .iconOnly)
         nativeTimerTask?.cancel()
         nativeTimerTask = nil
 
         guard needsLightSampling else { return }
 
-        let intervalSeconds: Int = isMainWindowVisible ? max(4, preferences.telemetryIntervalSeconds * 2) : 15
+        let intervalSeconds = visibleDashboard ? max(5, preferences.telemetryIntervalSeconds * 2) : 30
         let sampler = self.nativeSampler
 
         nativeTimerTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(intervalSeconds))
+                try? await Task.sleep(for: .seconds(intervalSeconds), tolerance: .seconds(1))
                 guard !Task.isCancelled, let self else { break }
                 let prev = self.telemetry.status
                 let snap = await Task.detached(priority: .utility) {
@@ -359,56 +374,57 @@ final class AppState {
     // MARK: - Smart Care
 
     func runSmartScan() async {
-        guard envInfo.isInstalled, !isSmartScanning else { return }
+        guard canStartSmartScan else { return }
         isSmartScanning = true
         smartScanCompletedStages = 0
-        smartScanProgress = 0.08
-        smartScanStep = "Step 1 of 3 · Scanning caches, installers & dev clutter..."
+        smartScanStep = "Looking for caches, old installers and generated project files."
 
         // Run independent read-only installers & project artifact scans IN PARALLEL with System Junk!
         async let instScan: () = scanInstallers()
         async let purgeScan: () = scanPurgeArtifacts()
-        await scanSystemJunk(includeSystem: false)
+        await scanSystemJunk(includeSystem: false, smart: true)
 
         smartScanCompletedStages = 1
-        smartScanProgress = 0.52
-        smartScanStep = "Step 2 of 3 · Checking 19 macOS maintenance routines..."
-        await runOptimize(dryRun: true)
+        smartScanStep = "Previewing the maintenance tasks you’ve enabled."
+        await runOptimize(dryRun: true, smart: true)
 
         smartScanCompletedStages = 2
-        smartScanProgress = 0.84
-        smartScanStep = "Step 3 of 3 · Finalizing installers, clutter & storage metrics..."
+        smartScanStep = "Adding up the results and checking free space."
         _ = await (instScan, purgeScan)
 
         await refreshStatusNow()
         smartScanCompletedStages = 3
-        smartScanProgress = 1.0
         smartScanCompletedAt = Date()
         smartScanStep = ""
         isSmartScanning = false
-        performCompletionHaptic()
-        showToast("Smart Care scan complete")
+        smartScanIncomplete = cleanError != nil || optimizeError != nil || optimizeSummary?.succeeded != true
+        if !smartScanIncomplete { performCompletionHaptic() }
+        showToast(smartScanIncomplete ? "Some checks could not finish. Review the results." : "Scan complete. Nothing was deleted.")
     }
 
     // MARK: - System Junk
 
-    func scanSystemJunk(includeSystem: Bool? = nil, externalVolume: String? = nil) async {
-        guard envInfo.isInstalled, !isCleanScanning, !isCleanRunning else { return }
+    func scanSystemJunk(includeSystem: Bool? = nil, externalVolume: String? = nil, smart: Bool = false) async {
+        guard envInfo.isInstalled, !isCleanScanning, !isCleanRunning, !isSmartScanning || smart else { return }
+        cleanPreview = nil
+        cleanLastSummary = nil
+        smartScanCompletedAt = nil
         isCleanScanning = true
         cleanError = nil
         cleanLiveLines = []
-        let useSystem = includeSystem ?? cleanIncludeSystem
+        let scope = CleanupScope(includeSystem: includeSystem ?? cleanIncludeSystem, externalVolume: externalVolume)
 
         do {
             let report = try await MoleService.runCleanDryRun(
                 binaryPath: envInfo.binaryPath,
-                includeSystem: useSystem,
+                includeSystem: scope.includeSystem,
                 externalVolume: externalVolume
             ) { [weak self] line in
                 Task { @MainActor [weak self] in
                     self?.appendCleanLine(line)
                 }
             }
+            reviewedScope = scope
             cleanPreview = report
         } catch {
             cleanError = error.localizedDescription
@@ -416,8 +432,13 @@ final class AppState {
         isCleanScanning = false
     }
 
-    func runSystemClean(externalVolume: String? = nil) async {
-        guard envInfo.isInstalled, !isCleanRunning else { return }
+    func runSystemClean(reviewedAt: Date) async {
+        guard envInfo.isInstalled, !isCleanRunning, !isCleanScanning, !isSmartScanning,
+              let preview = cleanPreview, preview.generatedAt == reviewedAt, !preview.categories.isEmpty else {
+            showToast("Review the latest scan before cleaning.")
+            return
+        }
+        smartScanCompletedAt = nil
         isCleanRunning = true
         cleanError = nil
         cleanLiveLines = []
@@ -425,8 +446,8 @@ final class AppState {
         do {
             let summary = try await MoleService.runCleanLive(
                 binaryPath: envInfo.binaryPath,
-                includeSystem: cleanIncludeSystem,
-                externalVolume: externalVolume
+                includeSystem: reviewedScope.includeSystem,
+                externalVolume: reviewedScope.externalVolume
             ) { [weak self] line in
                 Task { @MainActor [weak self] in
                     self?.appendCleanLine(line)
@@ -434,12 +455,13 @@ final class AppState {
             }
             cleanLastSummary = summary
             cleanPreview = nil
-            performCompletionHaptic()
+            if summary.succeeded { performCompletionHaptic() }
             showToast(summary.succeeded ? "Cleanup complete: \(summary.removedText)" : "Cleanup finished with warnings")
             async let histRefresh: () = refreshHistory()
             async let statusRefresh: () = refreshStatusNow()
             _ = await (histRefresh, statusRefresh)
         } catch {
+            cleanPreview = nil
             cleanError = error.localizedDescription
         }
         isCleanRunning = false
@@ -458,7 +480,7 @@ final class AppState {
                 let newBytes = updatedCats.reduce(Int64(0)) { $0 + $1.nonOverlappingBytes }
                 let newCount = updatedCats.reduce(0) { $0 + $1.totalItemCount }
                 cleanPreview = CleanPreviewReport(
-                    generatedAt: preview.generatedAt,
+                    generatedAt: Date(),
                     potentialLabel: ByteCountFormatter.string(fromByteCount: newBytes, countStyle: .file),
                     totalBytes: newBytes,
                     totalItems: newCount,
@@ -492,11 +514,17 @@ final class AppState {
             optimizeTasks[idx].isSkipped = skipped
         }
         let allSkipped = Set(optimizeTasks.filter(\.isSkipped).map(\.id))
-        try? ConfigManager.saveOptimizeSkippedIDs(allSkipped)
+        do {
+            try ConfigManager.saveOptimizeSkippedIDs(allSkipped)
+        } catch {
+            syncOptimizeSkipState()
+            showToast("Couldn’t save maintenance settings. Check folder permissions.")
+        }
     }
 
-    func runOptimize(dryRun: Bool) async {
-        guard envInfo.isInstalled, !isOptimizeRunning else { return }
+    func runOptimize(dryRun: Bool, smart: Bool = false) async {
+        guard envInfo.isInstalled, !isOptimizeRunning, !isSmartScanning || smart else { return }
+        optimizeSummary = nil
         isOptimizeRunning = true
         optimizeIsDryRun = dryRun
         optimizeError = nil
@@ -524,7 +552,9 @@ final class AppState {
                 }
             }
             optimizeSummary = summary
-            if !dryRun {
+            if !summary.succeeded {
+                optimizeError = "The maintenance check failed. Review the details and try again."
+            } else if !dryRun {
                 await refreshHistory()
                 showToast("System optimization complete")
             }
@@ -584,28 +614,44 @@ final class AppState {
 
     func loadInstalledApps(force: Bool = false) async {
         guard envInfo.isInstalled, !isLoadingApps else { return }
-        if !force && !installedApps.isEmpty { return }
+        if !force && !installedApps.isEmpty {
+            startSizingApps()
+            return
+        }
+        stopSizingApps()
 
         isLoadingApps = true
         do {
             let apps = try await MoleService.listInstalledApps(binaryPath: envInfo.binaryPath)
             installedApps = apps
             // Asynchronously fill missing sizes for cold apps so the table feels instantaneous
-            Task { [weak self] in
-                await self?.hydrateMissingAppSizes()
-            }
+            startSizingApps()
         } catch {
             showToast("Failed to load applications: \(error.localizedDescription)")
         }
         isLoadingApps = false
     }
 
+    private var sizeTask: Task<Void, Never>?
+
+    func stopSizingApps() {
+        sizeTask?.cancel()
+        sizeTask = nil
+    }
+
+    private func startSizingApps() {
+        guard sizeTask == nil, selectedSection == .applications else { return }
+        sizeTask = Task(priority: .utility) { [weak self] in
+            await self?.hydrateMissingAppSizes()
+            if !Task.isCancelled { self?.sizeTask = nil }
+        }
+    }
+
     private func hydrateMissingAppSizes() async {
         let missing = Array(installedApps.filter { $0.computedBytes == nil }.prefix(80))
         guard !missing.isEmpty else { return }
 
-        // Bounded parallel sizing (6 concurrent workers, native FileManager — ~6x faster than serial `du`)
-        let maxConcurrency = 6
+        let maxConcurrency = ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 : 2
         var nextIndex = 0
 
         await withTaskGroup(of: (String, Int64).self) { group in
@@ -620,6 +666,7 @@ final class AppState {
             }
 
             while let (id, bytes) = await group.next() {
+                guard !Task.isCancelled else { group.cancelAll(); break }
                 if bytes > 0, let idx = installedApps.firstIndex(where: { $0.id == id }) {
                     installedApps[idx].computedBytes = bytes
                 }
@@ -637,21 +684,21 @@ final class AppState {
 
     func previewUninstall(app: InstalledAppItem, dataMode: UninstallDataMode) async {
         guard envInfo.isInstalled else { return }
+        let request = UUID()
+        previewRequest = request
         isPreviewingUninstall = true
         uninstallPreview = nil
         do {
-            uninstallPreview = try await MoleService.previewUninstall(
+            let preview = try await MoleService.previewUninstall(
                 binaryPath: envInfo.binaryPath,
                 app: app,
                 dataMode: dataMode
             )
+            guard request == previewRequest else { return }
+            uninstallPreview = preview
         } catch {
-            uninstallPreview = UninstallPreviewInfo(
-                appPath: app.path,
-                relatedPaths: [],
-                totalSizeText: app.displaySize,
-                rawOutput: error.localizedDescription
-            )
+            guard request == previewRequest else { return }
+            showToast("Couldn’t inspect this app. Select it again to retry.")
         }
         isPreviewingUninstall = false
     }
@@ -751,27 +798,30 @@ final class AppState {
         isAnalyzing = true
         analyzeError = nil
 
-        if pushHistory && analyzeResponse != nil && path != analyzeCurrentPath {
-            analyzePathStack.append(analyzeCurrentPath)
-        }
-        analyzeCurrentPath = path
+        analyzingPath = path
 
         do {
-            analyzeResponse = try await MoleService.analyzeDisk(
+            let response = try await MoleService.analyzeDisk(
                 binaryPath: envInfo.binaryPath,
                 libexecPath: envInfo.libexecPath,
                 path: path
             )
+            if pushHistory && analyzeResponse != nil && path != analyzeCurrentPath {
+                analyzePathStack.append(analyzeCurrentPath)
+            }
+            analyzeResponse = response
+            analyzeCurrentPath = path
         } catch {
             analyzeError = error.localizedDescription
+            showToast("Could not open this folder. Check access and try again.")
         }
         isAnalyzing = false
     }
 
     func analyzeNavigateBack() async {
-        guard !analyzePathStack.isEmpty else { return }
-        let prev = analyzePathStack.removeLast()
+        guard envInfo.isInstalled, !isAnalyzing, let prev = analyzePathStack.last else { return }
         await analyzePath(prev, pushHistory: false)
+        if analyzeError == nil { analyzePathStack.removeLast() }
     }
 
     func trashAnalyzedPath(_ path: String) async {
@@ -817,7 +867,12 @@ final class AppState {
     }
 
     func updatePurgePaths(_ newPaths: [String]) async {
-        try? ConfigManager.savePurgePaths(newPaths)
+        do {
+            try ConfigManager.savePurgePaths(newPaths)
+        } catch {
+            showToast("Couldn’t save the project folders.")
+            return
+        }
         purgePaths = ConfigManager.loadPurgePaths()
         showToast("Updated project scan folders")
         await scanPurgeArtifacts()
@@ -853,12 +908,20 @@ final class AppState {
     }
 
     func toggleWhitelistEntry(_ entry: WhitelistEntryItem) {
+        guard !isSmartScanning, !isCleanScanning, !isCleanRunning, !isLoadingWhitelist else {
+            showToast("Wait for the current task before changing protection.")
+            return
+        }
         guard let idx = whitelistEntries.firstIndex(where: { $0.id == entry.id }) else { return }
         whitelistEntries[idx].isProtected.toggle()
         persistWhitelist()
     }
 
     func addCustomWhitelistPath(_ path: String) {
+        guard !isSmartScanning, !isCleanScanning, !isCleanRunning, !isLoadingWhitelist else {
+            showToast("Wait for the current task before changing protection.")
+            return
+        }
         let compacted = ConfigManager.compactTilde(path)
         guard !whitelistEntries.contains(where: { ConfigManager.expandTilde($0.pattern) == ConfigManager.expandTilde(compacted) }) else {
             showToast("Path is already protected")
@@ -873,18 +936,30 @@ final class AppState {
             isCustom: true
         )
         whitelistEntries.insert(item, at: 0)
-        persistWhitelist()
-        showToast("Added to protection whitelist")
+        if persistWhitelist() { showToast("Added to protection whitelist") }
     }
 
     func removeCustomWhitelistEntry(_ entry: WhitelistEntryItem) {
+        guard !isSmartScanning, !isCleanScanning, !isCleanRunning, !isLoadingWhitelist else {
+            showToast("Wait for the current task before changing protection.")
+            return
+        }
         whitelistEntries.removeAll { $0.id == entry.id }
         persistWhitelist()
     }
 
-    private func persistWhitelist() {
+    @discardableResult
+    private func persistWhitelist() -> Bool {
         let protected = whitelistEntries.filter(\.isProtected).map(\.pattern)
-        try? ConfigManager.saveCleanWhitelistPatterns(protected)
+        do {
+            try ConfigManager.saveCleanWhitelistPatterns(protected)
+            if cleanPreview != nil { resetCleanup() }
+            return true
+        } catch {
+            showToast("Couldn’t save protection settings. Reloading the saved list.")
+            Task { await refreshWhitelist() }
+            return false
+        }
     }
 
     func refreshTouchIDStatus() async {

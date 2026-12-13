@@ -7,17 +7,29 @@ import SwiftUI
 final class DSAssetCache: @unchecked Sendable {
     static let shared = DSAssetCache()
 
-    private let lock = NSLock()
-    private var images: [String: NSImage] = [:]
+    private let images: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.totalCostLimit = 6 * 1024 * 1024
+        cache.countLimit = 24
+        return cache
+    }()
 
-    func bundledImage(named name: String, ext: String, maxPixelDimension: CGFloat) -> NSImage? {
+    // Separate one-entry cache so a scene never evicts the sidebar icons.
+    private let scenes: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 1
+        cache.totalCostLimit = 7 * 1024 * 1024
+        return cache
+    }()
+
+    func scene(named name: String) -> NSImage? {
+        bundledImage(named: name, ext: "jpg", maxPixelDimension: 1672, isScene: true)
+    }
+
+    func bundledImage(named name: String, ext: String, maxPixelDimension: CGFloat, isScene: Bool = false) -> NSImage? {
         let key = "\(name).\(ext)@\(Int(maxPixelDimension))"
-        lock.lock()
-        if let cached = images[key] {
-            lock.unlock()
-            return cached
-        }
-        lock.unlock()
+        let cache = isScene ? scenes : images
+        if let cached = cache.object(forKey: key as NSString) { return cached }
 
         guard let url = Bundle.main.url(forResource: name, withExtension: ext) else { return nil }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
@@ -39,9 +51,8 @@ final class DSAssetCache: @unchecked Sendable {
             return nil
         }
 
-        lock.lock()
-        images[key] = nsImage
-        lock.unlock()
+        let cost = Int(nsImage.size.width * nsImage.size.height * 16)
+        cache.setObject(nsImage, forKey: key as NSString, cost: cost)
         return nsImage
     }
 }

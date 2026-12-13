@@ -151,9 +151,7 @@ struct MenuBarMonitorView: View {
         .padding(DS.Space.md)
         .frame(width: 288)
         .background(DSAtmosphericCanvas(section: state.selectedSection))
-        .onAppear {
-            state.setMenuBarPopoverOpen(true)
-        }
+        .background(WindowVisibility { state.setMenuBarPopoverOpen($0) })
         .onDisappear {
             state.setMenuBarPopoverOpen(false)
         }

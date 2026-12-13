@@ -5,10 +5,10 @@ struct SystemHealthView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: DS.Space.lg) {
+            LazyVStack(alignment: .leading, spacing: DS.Space.lg) {
                 DSPageHeader(
                     title: "System Health",
-                    subtitle: "Live visual cockpit streaming CPU cores, memory composition, storage, network, battery, thermals & processes.",
+                    subtitle: "See what’s using your Mac’s resources right now.",
                     icon: NavigationSection.systemHealth.icon,
                     accent: NavigationSection.systemHealth.accentColor
                 ) {

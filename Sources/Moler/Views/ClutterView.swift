@@ -21,8 +21,8 @@ struct ClutterView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: DS.Space.md) {
                 DSPageHeader(
-                    title: "Dev & Installers",
-                    subtitle: "Visualize and clear forgotten .dmg/.pkg installers and heavy rebuildable dev build folders.",
+                    title: "Installers & Builds",
+                    subtitle: "Review downloads and generated project files.",
                     icon: NavigationSection.clutter.icon,
                     accent: NavigationSection.clutter.accentColor
                 ) {

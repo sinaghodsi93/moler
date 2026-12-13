@@ -17,7 +17,7 @@ struct DSAtmosphericCanvas: View {
 
             // Primary bioluminescent aurora plume (upper right)
             RadialGradient(
-                colors: [p.auroraPrimary.opacity(0.46), p.auroraPrimary.opacity(0.12), .clear],
+                colors: [p.auroraPrimary.opacity(0.30), p.auroraPrimary.opacity(0.12), .clear],
                 center: UnitPoint(x: 0.68, y: 0.20),
                 startRadius: 20,
                 endRadius: 540
@@ -25,7 +25,7 @@ struct DSAtmosphericCanvas: View {
 
             // Secondary deep ambient counter-glow (lower left)
             RadialGradient(
-                colors: [p.auroraSecondary.opacity(0.32), .clear],
+                colors: [p.auroraSecondary.opacity(0.18), .clear],
                 center: UnitPoint(x: 0.22, y: 0.86),
                 startRadius: 10,
                 endRadius: 420
@@ -39,94 +39,25 @@ struct DSAtmosphericCanvas: View {
                 endRadius: 230
             )
         }
-        .drawingGroup(opaque: true)
         .ignoresSafeArea()
-        .animation(DS.Motion.smooth, value: section)
     }
 }
 
-// MARK: - Signature CleanMyMac Circular Action Orb Button
-
-struct DSCircularActionOrb: View {
+struct DSScanButton: View {
     let title: String
-    var subtitle: String? = nil
     let section: NavigationSection
-    var isLoading: Bool = false
-    var isDisabled: Bool = false
+    var isDisabled = false
     let action: () -> Void
 
-    @State private var isHovering = false
-
     var body: some View {
-        let p = DS.Backdrop.palette(for: section)
-
         Button(action: action) {
-            ZStack {
-                // Soft outer luminous aura
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [p.orbButtonTop.opacity(isHovering ? 0.65 : 0.45), .clear],
-                            center: .center,
-                            startRadius: 18,
-                            endRadius: isHovering ? 68 : 56
-                        )
-                    )
-                    .frame(width: 132, height: 132)
-
-                // Core glossy orb
-                Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [p.orbButtonTop, p.orbButtonBottom],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .frame(width: DS.Size.orbSize, height: DS.Size.orbSize)
-                    .overlay(
-                        Circle()
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.32), .clear],
-                                    startPoint: .top,
-                                    endPoint: .center
-                                )
-                            )
-                            .padding(2)
-                    )
-                    .overlay(
-                        Circle()
-                            .strokeBorder(Color.white.opacity(isHovering ? 0.85 : 0.55), lineWidth: 1.5)
-                    )
-                    .shadow(color: p.orbButtonBottom.opacity(0.55), radius: 16, y: 6)
-
-                VStack(spacing: 2) {
-                    if isLoading {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(.white)
-                    } else {
-                        Text(title)
-                            .font(.system(size: 15, weight: .semibold, design: .rounded))
-                            .foregroundStyle(.white)
-                        if let subtitle {
-                            Text(subtitle)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.82))
-                        }
-                    }
-                }
-            }
-            .scaleEffect(isHovering && !isDisabled ? 1.06 : 1.0)
-            .opacity(isDisabled ? 0.55 : 1.0)
-            .animation(DS.Motion.snappy, value: isHovering)
+            Label(title, systemImage: "viewfinder")
+                .font(.system(size: 15, weight: .bold))
+                .padding(.vertical, 4)
+                .padding(.horizontal, 6)
         }
-        .buttonStyle(.plain)
-        .disabled(isDisabled || isLoading)
-        .onHover { hovering in
-            isHovering = hovering
-        }
+        .buttonStyle(DSPrimaryButtonStyle(tint: section.accentColor))
+        .disabled(isDisabled)
     }
 }
 
@@ -170,11 +101,9 @@ struct DSMolerHeroArtwork: View {
             // Soft feathered aurora halo that reaches 0% opacity well inside its container
             Ellipse()
                 .fill(
-                    RadialGradient(
-                        colors: [glowColor.opacity(0.36), glowColor.opacity(0.10), .clear],
-                        center: .center,
-                        startRadius: size * 0.16,
-                        endRadius: max(frameW, frameH) * 0.66
+                    EllipticalGradient(
+                        colors: [glowColor.opacity(0.32), glowColor.opacity(0.08), .clear],
+                        center: .center, startRadiusFraction: 0.12, endRadiusFraction: 0.49
                     )
                 )
                 .frame(width: frameW * 1.32, height: frameH * 1.38)
@@ -188,6 +117,17 @@ struct DSMolerHeroArtwork: View {
                         .aspectRatio(contentMode: .fit)
                         .frame(width: frameW, height: frameH)
                         .shadow(color: Color.black.opacity(0.42), radius: 18, y: 10)
+                } else if size >= 180 && aspectRatio > 1 {
+                    Image(nsImage: img)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .frame(width: frameW, height: frameH)
+                        .mask(
+                            EllipticalGradient(colors: [.white, .white, .clear],
+                                               center: .center, startRadiusFraction: 0.21, endRadiusFraction: 0.5)
+                        )
+                        .accessibilityHidden(true)
                 } else {
                     Image(nsImage: img)
                         .resizable()
@@ -392,14 +332,14 @@ struct DSPageHeader<Trailing: View>: View {
         HStack(spacing: DS.Space.md) {
             ZStack {
                 RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                    .fill(Color.white.opacity(0.14))
+                    .fill(accent.opacity(0.14))
                     .frame(width: DS.Size.iconBadgeLG, height: DS.Size.iconBadgeLG)
                 RoundedRectangle(cornerRadius: DS.Radius.md, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.24), lineWidth: 1)
+                    .strokeBorder(accent.opacity(0.24), lineWidth: 1)
                     .frame(width: DS.Size.iconBadgeLG, height: DS.Size.iconBadgeLG)
                 Image(systemName: icon)
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(accent)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -473,6 +413,7 @@ struct DSFlowStepRibbon: View {
 // MARK: - Glass Buttons & Pills
 
 struct DSPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     let tint: Color
     var compact: Bool = false
 
@@ -480,21 +421,22 @@ struct DSPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(compact ? DS.Font.captionStrong : DS.Font.bodyStrong)
             .lineLimit(1)
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(red: 0.025, green: 0.05, blue: 0.10))
             .padding(.horizontal, compact ? DS.Space.sm + 2 : DS.Space.lg)
             .padding(.vertical, compact ? DS.Space.xs : 10)
             .background(
                 Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [tint, tint.opacity(0.80)],
+                            colors: [tint.opacity(0.94), tint],
                             startPoint: .top,
                             endPoint: .bottom
                         )
                     )
-                    .shadow(color: tint.opacity(0.42), radius: 10, y: 4)
+                    .shadow(color: tint.opacity(0.21), radius: 10, y: 4)
             )
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+            .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
             .animation(DS.Motion.hover, value: configuration.isPressed)
     }
@@ -567,17 +509,11 @@ struct DSVisualRingGauge: View {
             Circle()
                 .trim(from: 0, to: clamped)
                 .stroke(
-                    AngularGradient(
-                        colors: [color.opacity(0.8), endColor, color],
-                        center: .center,
-                        startAngle: .degrees(0),
-                        endAngle: .degrees(360 * clamped)
-                    ),
+                    LinearGradient(colors: [color, endColor], startPoint: .topLeading, endPoint: .bottomTrailing),
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .shadow(color: color.opacity(0.45), radius: 8)
-                .animation(DS.Motion.gauge, value: clamped)
+
 
             VStack(spacing: 2) {
                 Text(valueText)
@@ -607,168 +543,30 @@ struct DSScanRadarPulse: View {
     let title: String
     let subtitle: String
     var mascotPose: MolerMascotPose? = nil
-    var progress: Double? = nil
-    var stageLabels: [String] = []
-    var completedStages: Int = 0
-    @State private var pulse = false
     @State private var startedAt = Date()
-    @State private var elapsedSeconds: Int = 0
-    @State private var shimmerPhase: CGFloat = -0.35
 
     var body: some View {
-        VStack(spacing: DS.Space.lg) {
-            ZStack {
-                ForEach(0..<3, id: \.self) { ring in
-                    Circle()
-                        .stroke(Color.white.opacity(pulse ? 0.0 : 0.35), lineWidth: 1.5)
-                        .frame(width: 96 + CGFloat(ring) * 30, height: 96 + CGFloat(ring) * 30)
-                        .scaleEffect(pulse ? 1.25 : 0.88)
-                        .animation(
-                            .easeOut(duration: 1.9)
-                                .repeatForever(autoreverses: false)
-                                .delay(Double(ring) * 0.45),
-                            value: pulse
-                        )
-                }
-
-                if let pose = mascotPose {
-                    DSMolerHeroArtwork(pose: pose, size: 120, glowColor: accent)
-                } else {
-                    DSGlassHeroEmblem(icon: icon, accentTop: accent, accentBottom: accent.opacity(0.65), size: 108)
-                }
+        VStack(spacing: 14) {
+            if let pose = mascotPose {
+                DSMolerHeroArtwork(pose: pose, size: 116, glowColor: accent)
+            } else {
+                Image(systemName: icon).font(.system(size: 32, weight: .medium))
+                    .foregroundStyle(accent)
+                    .frame(width: 72, height: 72)
+                    .background(accent.opacity(0.12), in: Circle())
             }
-            .frame(width: 210, height: 210)
-            .clipped()
-
-            VStack(spacing: DS.Space.xs) {
-                Text(title)
-                    .font(DS.Font.pageTitle)
-                    .foregroundStyle(.white)
-                Text(subtitle)
-                    .font(DS.Font.body)
-                    .foregroundStyle(DS.Colors.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .frame(maxWidth: 460)
+            Text(title).font(DS.Font.pageTitle).foregroundStyle(.white)
+            Text(subtitle).font(DS.Font.body).foregroundStyle(DS.Colors.textSecondary)
+                .lineLimit(2).frame(maxWidth: 460)
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(startedAt, style: .timer).monospacedDigit().fixedSize()
             }
-
-            // Real progress bar + elapsed liveness indicator so users always see active progress
-            VStack(spacing: DS.Space.sm) {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(DS.Surface.track)
-
-                        if let progress {
-                            let clamped = max(0.04, min(1.0, progress))
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [accent, DS.Colors.brandSecondary],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                )
-                                .frame(width: geo.size.width * CGFloat(clamped))
-                                .animation(.easeInOut(duration: 0.35), value: clamped)
-                        } else {
-                            // Indeterminate sweeping progress capsule for single-phase scans
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [accent.opacity(0.2), accent, DS.Colors.brandSecondary, accent.opacity(0.2)],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                )
-                                .frame(width: geo.size.width * 0.34)
-                                .offset(x: geo.size.width * shimmerPhase)
-                        }
-                    }
-                    .clipShape(Capsule())
-                }
-                .frame(width: 340, height: 7)
-
-                HStack(spacing: DS.Space.sm) {
-                    if let progress {
-                        Text("\(Int((max(0, min(1, progress)) * 100).rounded()))%")
-                            .font(DS.Font.captionStrong.monospacedDigit())
-                            .foregroundStyle(accent)
-                    } else {
-                        HStack(spacing: 5) {
-                            ProgressView().controlSize(.mini)
-                            Text("Working...")
-                                .font(DS.Font.captionStrong)
-                                .foregroundStyle(accent)
-                        }
-                    }
-
-                    Text("·")
-                        .foregroundStyle(DS.Colors.textMuted)
-
-                    Text(formatElapsed(elapsedSeconds))
-                        .font(DS.Font.caption.monospacedDigit())
-                        .foregroundStyle(DS.Colors.textSecondary)
-                }
-
-                if !stageLabels.isEmpty {
-                    HStack(spacing: DS.Space.xs) {
-                        ForEach(Array(stageLabels.enumerated()), id: \.offset) { idx, label in
-                            let done = idx < completedStages
-                            let active = idx == completedStages
-                            HStack(spacing: 5) {
-                                Image(systemName: done ? "checkmark.circle.fill" : (active ? "circle.dotted" : "circle"))
-                                    .font(.system(size: 10, weight: .bold))
-                                    .foregroundStyle(done ? DS.Colors.success : (active ? accent : DS.Colors.textMuted))
-                                Text(label)
-                                    .font(DS.Font.micro)
-                                    .foregroundStyle(done || active ? .white : DS.Colors.textMuted)
-                                    .lineLimit(1)
-                            }
-                            .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                Capsule().fill(
-                                    done ? DS.Colors.success.opacity(0.16)
-                                        : (active ? accent.opacity(0.18) : Color.white.opacity(0.05))
-                                )
-                            )
-                            .overlay(
-                                Capsule().strokeBorder(
-                                    done ? DS.Colors.success.opacity(0.4)
-                                        : (active ? accent.opacity(0.45) : DS.Surface.borderSubtle),
-                                    lineWidth: 0.75
-                                )
-                            )
-                        }
-                    }
-                }
-            }
+            .font(DS.Font.captionStrong).foregroundStyle(accent)
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.vertical, DS.Space.xl)
-        .onAppear {
-            startedAt = Date()
-            elapsedSeconds = 0
-            pulse = true
-            if progress == nil {
-                withAnimation(.easeInOut(duration: 1.25).repeatForever(autoreverses: true)) {
-                    shimmerPhase = 0.66
-                }
-            }
-        }
-        .task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                elapsedSeconds = max(0, Int(Date().timeIntervalSince(startedAt)))
-            }
-        }
-    }
-
-    private func formatElapsed(_ secs: Int) -> String {
-        let m = secs / 60
-        let s = secs % 60
-        return String(format: "%d:%02d elapsed", m, s)
     }
 }
 

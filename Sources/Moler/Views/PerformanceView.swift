@@ -15,8 +15,8 @@ struct PerformanceView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Space.lg) {
                 DSPageHeader(
-                    title: "Performance & Maintenance",
-                    subtitle: "Keep macOS responsive with 19 safe, bounded maintenance routines.",
+                    title: "Performance",
+                    subtitle: "Preview tasks before you run them.",
                     icon: NavigationSection.performance.icon,
                     accent: NavigationSection.performance.accentColor
                 ) {
@@ -42,18 +42,18 @@ struct PerformanceView: View {
                             Label("Preview", systemImage: "eye")
                         }
                         .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                        .disabled(state.isOptimizeRunning)
+                        .disabled(state.isOptimizeRunning || state.isSmartScanning || enabledCount == 0)
 
                         Button {
                             Task { await state.runOptimize(dryRun: false) }
                         } label: {
                             HStack(spacing: DS.Space.xs) {
                                 Image(systemName: "bolt.fill")
-                                Text(state.isOptimizeRunning ? "Running..." : "Run Optimization")
+                                Text(state.isOptimizeRunning ? "Running..." : "Run tasks")
                             }
                         }
                         .buttonStyle(DSPrimaryButtonStyle(tint: NavigationSection.performance.accentColor, compact: true))
-                        .disabled(state.isOptimizeRunning)
+                        .disabled(state.isOptimizeRunning || state.isSmartScanning || enabledCount == 0)
                     }
                 }
 
@@ -79,9 +79,9 @@ struct PerformanceView: View {
                             )
 
                             VStack(alignment: .leading, spacing: DS.Space.sm) {
-                                Text(state.optimizeSummary?.headline ?? "Ready to Tune Your Mac")
+                                Text(state.optimizeError ?? state.optimizeSummary?.headline ?? "Choose your tasks")
                                     .font(DS.Font.sectionTitle)
-                                Text("Toggle any task off to save it to Mole's optimize whitelist. Preview runs safely with zero system changes.")
+                                Text("Turn off tasks to skip them. Moler remembers your choices. Preview makes no changes.")
                                     .font(DS.Font.caption)
                                     .foregroundStyle(DS.Colors.textSecondary)
 
@@ -201,7 +201,7 @@ struct PerformanceView: View {
                         Text(task.title)
                             .font(DS.Font.bodyStrong)
                             .foregroundStyle(task.isSkipped ? DS.Colors.textSecondary : DS.Colors.textPrimary)
-                            .lineLimit(1)
+                            .lineLimit(2)
                         Text(task.category)
                             .font(DS.Font.micro)
                             .foregroundStyle(DS.Colors.textMuted)
@@ -217,6 +217,8 @@ struct PerformanceView: View {
                     ))
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .accessibilityLabel(task.title)
+                    .disabled(state.isOptimizeRunning || state.isSmartScanning)
                 }
 
                 Text(task.lastDetail.isEmpty ? task.description : task.lastDetail)

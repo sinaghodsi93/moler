@@ -34,57 +34,45 @@ struct SpaceLensView: View {
         }
     }
 
-    // MARK: - CleanMyMac Space Lens Hero Stage (with 3D Peeking Moler Portal)
-
     private var readyHeroStage: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 24)
-
-            DSMolerHeroArtwork(
-                pose: .spaceLens,
-                size: 192,
-                aspectRatio: 1.66,
-                glowColor: DS.Colors.teal
-            )
-            .padding(.bottom, DS.Space.sm)
-
-            Text("Space Lens")
-                .font(DS.Font.heroTitle)
-                .foregroundStyle(.white)
-
-            Text("Build an interactive visual storage map to spot your biggest folders and files in seconds.")
-                .font(DS.Font.heroSubtitle)
-                .foregroundStyle(DS.Colors.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 480)
-                .padding(.top, DS.Space.xs)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: DS.Space.xs) {
-                    quickLocationPill(title: "Home", icon: "house.fill", path: NSHomeDirectory())
-                    quickLocationPill(title: "Applications", icon: "square.grid.2x2.fill", path: "/Applications")
-                    quickLocationPill(title: "Downloads", icon: "arrow.down.circle.fill", path: "\(NSHomeDirectory())/Downloads")
-                    quickLocationPill(title: "Library", icon: "books.vertical.fill", path: "\(NSHomeDirectory())/Library")
-                    Button {
-                        pickCustomFolder()
-                    } label: {
-                        Label("Choose Folder...", systemImage: "folder.badge.plus")
-                    }
-                    .buttonStyle(DSSecondaryButtonStyle(compact: true))
-                }
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.top, DS.Space.lg)
-
-            Spacer(minLength: 20)
-
-            DSCircularActionOrb(title: "Scan", subtitle: "Home", section: .spaceLens) {
+        WorkshopScene(section: .spaceLens, headline: "See what\nfills your disk.",
+                      explanation: "Turn a folder into a map. Bigger tiles show where your space goes.",
+                      tip: "Click a folder to zoom in. The path above the map takes you back to any level.") {
+            DSScanButton(title: "Scan Home folder", section: .spaceLens) {
                 Task { await state.analyzePath(NSHomeDirectory(), pushHistory: false) }
             }
-            .padding(.bottom, DS.Space.md)
+        } footer: {
+            VStack(alignment: .leading, spacing: 14) {
+                if let error = state.analyzeError {
+                    Text(error).font(DS.Font.caption).foregroundStyle(DS.Colors.warning).lineLimit(2)
+                }
+                Text("Or scan a location").font(DS.Font.sectionTitle)
+                HStack(spacing: 10) {
+                    location("Applications", "square.grid.2x2.fill", .blue) {
+                        Task { await state.analyzePath("/Applications") }
+                    }
+                    location("Downloads", "arrow.down.circle.fill", DS.Colors.teal) {
+                        Task { await state.analyzePath(NSHomeDirectory() + "/Downloads") }
+                    }
+                    location("Library", "books.vertical.fill", .orange) {
+                        Task { await state.analyzePath(NSHomeDirectory() + "/Library") }
+                    }
+                    location("Choose folder…", "folder.badge.plus", DS.Colors.violet) { pickCustomFolder() }
+                }
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.horizontal, DS.Space.page)
+    }
+
+    private func location(_ title: String, _ icon: String, _ color: Color,
+                          action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 9) {
+                Image(systemName: icon).font(.title2).foregroundStyle(color)
+                Text(title).font(DS.Font.captionStrong)
+            }.frame(maxWidth: .infinity, minHeight: 86)
+                .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(color.opacity(0.27)))
+        }.buttonStyle(.plain)
     }
 
     private var scanningStage: some View {
@@ -94,7 +82,7 @@ struct SpaceLensView: View {
                 accent: NavigationSection.spaceLens.accentColor,
                 icon: "chart.pie.fill",
                 title: "Mapping Disk Usage...",
-                subtitle: "Measuring \(state.analyzeCurrentPath ?? "Mac storage overview") with Mole's fast disk analyzer",
+                subtitle: "Measuring \(state.analyzingPath ?? "Mac storage overview") with Mole's fast disk analyzer",
                 mascotPose: .peeking
             )
             Spacer()
@@ -183,12 +171,12 @@ struct SpaceLensView: View {
                     VStack(alignment: .leading, spacing: DS.Space.sm) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Interactive Space Map")
+                                Text("Storage map")
                                     .font(DS.Font.sectionTitle)
                                     .foregroundStyle(.white)
                                 Text(
                                     (response.totalFiles ?? 0) > 0
-                                        ? "\((response.totalFiles ?? 0).formatted()) files · Click any tile to drill down"
+                                        ? "\((response.totalFiles ?? 0).formatted()) files · Click a folder to open it"
                                         : "Click any colored folder tile to drill inside"
                                 )
                                 .font(DS.Font.caption)

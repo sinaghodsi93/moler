@@ -1,10 +1,31 @@
 import Foundation
 import AppKit
 
+/// One decoder per process. A stopped stream can never append to a new stream.
+final class StatusLineDecoder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var buffer = Data()
+    private let decoder = JSONDecoder()
+
+    func consume(_ data: Data) -> [MoleStatusSnapshot] {
+        lock.lock()
+        defer { lock.unlock() }
+        buffer.append(data)
+        var results: [MoleStatusSnapshot] = []
+        while let end = buffer.firstIndex(of: 10) {
+            if let value = try? decoder.decode(MoleStatusSnapshot.self, from: buffer[..<end]) {
+                results.append(value)
+            }
+            buffer.removeSubrange(...end)
+        }
+        if buffer.count > 4 * 1024 * 1024 { buffer.removeAll() }
+        return results
+    }
+}
+
 final class StatusStreamWatcher {
     private var process: Process?
     private var outPipe: Pipe?
-    private var buffer = Data()
     private var currentInterval: Int = 0
     private var currentExecutable: String = ""
 
@@ -16,7 +37,7 @@ final class StatusStreamWatcher {
         binaryPath: String,
         libexecPath: String,
         intervalSeconds: Int = 2,
-        onSnapshot: @escaping @Sendable (MoleStatusSnapshot) -> Void
+        onSnapshot: @escaping @MainActor @Sendable (MoleStatusSnapshot) -> Void
     ) {
         // Direct status-go invocation skips bash startup & saves a whole shell process
         let directStatusGo = (libexecPath as NSString).appendingPathComponent("bin/status-go")
@@ -39,32 +60,22 @@ final class StatusStreamWatcher {
 
         let pipe = Pipe()
         proc.standardOutput = pipe
-        proc.standardError = Pipe()
-        proc.standardInput = Pipe()
+        proc.standardError = FileHandle.nullDevice
+        proc.standardInput = FileHandle.nullDevice
 
-        let decoder = JSONDecoder()
-        let lock = NSLock()
-
-        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+        let decoder = StatusLineDecoder()
+        pipe.fileHandleForReading.readabilityHandler = { [weak self, weak proc] handle in
             let chunk = handle.availableData
-            if chunk.isEmpty {
+            guard !chunk.isEmpty else {
                 handle.readabilityHandler = nil
                 return
             }
-            lock.lock()
-            guard let self else {
-                lock.unlock()
-                return
+            let snapshots = decoder.consume(chunk)
+            guard !snapshots.isEmpty else { return }
+            Task { @MainActor [weak self, weak proc] in
+                guard let proc, self?.process === proc else { return }
+                for value in snapshots { onSnapshot(value) }
             }
-            self.buffer.append(chunk)
-            while let newlineRange = self.buffer.firstRange(of: Data([0x0A])) {
-                let lineData = self.buffer.subdata(in: self.buffer.startIndex..<newlineRange.lowerBound)
-                self.buffer.removeSubrange(self.buffer.startIndex...newlineRange.lowerBound)
-                if !lineData.isEmpty, let snapshot = try? decoder.decode(MoleStatusSnapshot.self, from: lineData) {
-                    onSnapshot(snapshot)
-                }
-            }
-            lock.unlock()
         }
 
         do {
@@ -91,7 +102,6 @@ final class StatusStreamWatcher {
         }
         currentInterval = 0
         currentExecutable = ""
-        buffer.removeAll(keepingCapacity: false)
     }
 
     deinit {
@@ -265,9 +275,22 @@ enum MoleService {
             args.append(contentsOf: ["--external", vol])
         }
 
+        let url = URL(fileURLWithPath: ConfigManager.cleanPreviewListPath)
+        let previous = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         let res = try await ShellRunner.run(executable: binaryPath, arguments: args, onLine: onLine)
-        let cleanOutput = ShellRunner.stripANSI(res.stdout)
-        return parseCleanPreviewFile(rawOutput: cleanOutput)
+        return try validatedPreview(result: res, file: url, previous: previous)
+    }
+
+    static func validatedPreview(result: CommandResult, file: URL, previous: Date?) throws -> CleanPreviewReport {
+        let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        guard result.exitCode == 0, modified != nil, modified != previous,
+              let content = try? String(contentsOf: file, encoding: .utf8),
+              content.hasPrefix("# Mole Cleanup Preview") else {
+            throw NSError(domain: "Moler.Cleanup", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Mole couldn’t create a new cleanup preview. Check folder access and scan again."
+            ])
+        }
+        return parseCleanPreview(content: content, rawOutput: ShellRunner.stripANSI(result.stdout))
     }
 
     static func runCleanLive(
@@ -315,8 +338,7 @@ enum MoleService {
         )
     }
 
-    static func parseCleanPreviewFile(rawOutput: String) -> CleanPreviewReport {
-        let content = (try? String(contentsOfFile: ConfigManager.cleanPreviewListPath, encoding: .utf8)) ?? ""
+    static func parseCleanPreview(content: String, rawOutput: String) -> CleanPreviewReport {
         var currentSection = "General"
         var grouped: [String: [CleanCandidateItem]] = [:]
         var sectionOrder: [String] = []
@@ -454,7 +476,7 @@ enum MoleService {
     static func listInstalledApps(binaryPath: String) async throws -> [InstalledAppItem] {
         let res = try await ShellRunner.run(executable: binaryPath, arguments: ["uninstall", "--list"])
         let raw = res.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let startIdx = raw.firstIndex(of: "["),
+        guard res.exitCode == 0, let startIdx = raw.firstIndex(of: "["),
               let endIdx = raw.lastIndex(of: "]") else {
             return []
         }
@@ -512,6 +534,11 @@ enum MoleService {
         args.append(app.uninstallName)
 
         let res = try await ShellRunner.run(executable: binaryPath, arguments: args)
+        guard res.exitCode == 0 else {
+            throw NSError(domain: "Moler.Uninstall", code: Int(res.exitCode), userInfo: [
+                NSLocalizedDescriptionKey: "Unable to inspect app files."
+            ])
+        }
         let clean = ShellRunner.stripANSI(res.stdout)
 
         var related: [String] = []
@@ -640,7 +667,7 @@ enum MoleService {
         }
         let res = try await ShellRunner.run(executable: useDirect ? directAnalyzeGo : binaryPath, arguments: args)
         let raw = res.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let startIdx = raw.firstIndex(of: "{"),
+        guard res.exitCode == 0, let startIdx = raw.firstIndex(of: "{"),
               let endIdx = raw.lastIndex(of: "}") else {
             throw NSError(domain: "MoleService", code: 2, userInfo: [NSLocalizedDescriptionKey: "Disk analysis returned no data"])
         }
@@ -837,29 +864,33 @@ enum MoleService {
             let resultsLock = NSLock()
             var results: [PurgeArtifactItem] = []
 
-            DispatchQueue.concurrentPerform(iterations: candidates.count) { idx in
-                let url = candidates[idx]
-                let bytes = fastDirectorySizeBytesSync(path: url.path)
-                guard bytes > 0 else { return }
+            // Bound concurrent disk walks even when a workspace contains hundreds of projects.
+            let workers = min(candidates.count, ProcessInfo.processInfo.isLowPowerModeEnabled ? 1 : 2)
+            DispatchQueue.concurrentPerform(iterations: workers) { worker in
+                for idx in stride(from: worker, to: candidates.count, by: workers) {
+                    let url = candidates[idx]
+                    let bytes = fastDirectorySizeBytesSync(path: url.path)
+                    guard bytes > 0 else { continue }
 
-                let parent = url.deletingLastPathComponent()
-                let modDate = (try? parent.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
-                    ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
-                let ageDays = modDate.map { Int(now.timeIntervalSince($0) / 86400) }
-                let isRecent = (ageDays ?? 999) < 7
+                    let parent = url.deletingLastPathComponent()
+                    let modDate = (try? parent.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                        ?? (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                    let ageDays = modDate.map { Int(now.timeIntervalSince($0) / 86400) }
+                    let isRecent = (ageDays ?? 999) < 7
 
-                let item = PurgeArtifactItem(
-                    id: url.path,
-                    path: url.path,
-                    artifactName: url.lastPathComponent,
-                    projectName: parent.lastPathComponent,
-                    sizeBytes: bytes,
-                    ageDays: ageDays,
-                    isRecent: isRecent
-                )
-                resultsLock.lock()
-                results.append(item)
-                resultsLock.unlock()
+                    let item = PurgeArtifactItem(
+                        id: url.path,
+                        path: url.path,
+                        artifactName: url.lastPathComponent,
+                        projectName: parent.lastPathComponent,
+                        sizeBytes: bytes,
+                        ageDays: ageDays,
+                        isRecent: isRecent
+                    )
+                    resultsLock.lock()
+                    results.append(item)
+                    resultsLock.unlock()
+                }
             }
 
             return results.sorted { $0.sizeBytes > $1.sizeBytes }
@@ -1028,7 +1059,7 @@ enum MoleService {
         for (suffix, mult) in units {
             if cleaned.hasSuffix(suffix) {
                 let numPart = cleaned.dropLast(suffix.count).trimmingCharacters(in: .whitespaces)
-                if let val = Double(numPart) {
+                if let val = Double(numPart), val.isFinite, val >= 0, val * mult < Double(Int64.max) {
                     return Int64(val * mult)
                 }
             }

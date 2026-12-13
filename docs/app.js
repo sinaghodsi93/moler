@@ -159,6 +159,7 @@ async function updateRelease() {
   )
     return;
   document.querySelector(".release span").textContent = release.tag_name;
+  document.querySelector(".release").href = release.html_url;
   document
     .querySelectorAll(".download, .mini")
     .forEach((link) => (link.href = dmg.browser_download_url));

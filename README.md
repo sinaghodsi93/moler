@@ -26,6 +26,7 @@
 
 - **Smart Care** guides you through a read-only scan, shows what it found and lets you review the cleanup scope before you confirm.
 - **Illustrated workspaces** give Smart Care, Cleanup and Space Lens their own scenes, with static artwork to keep rendering light.
+- **Scan access** starts with user caches and logs in Cleanup when Full Disk Access is off. Smart Care and Installers & Builds also skip Desktop, Documents, Downloads and private app containers by default. Select **Include private app data and personal folders** for a broader scan this session. [macOS may ask again after you quit](https://developer.apple.com/videos/play/wwdc2023/10053/).
 - **System Junk (`mo clean`)**: 3-step visual workflow (`Dry-Run Scan → Review & Protect → Clean Safely`), interactive clickable **Donut Chart** breakdown, per-item size bars, Reveal in Finder, one-click Whitelist Protection, and external drive cleaning.
 - **Performance & Maintenance (`mo optimize`)**: Visual task matrix + 2-column card grid for all 19 safe macOS maintenance tasks with persistent Enable/Skip switches synced to `~/.config/mole/whitelist_optimize`.
 - **Applications (`mo uninstall` & `mo slim`)**:
@@ -41,7 +42,7 @@
 
 ## Install (No Terminal or Homebrew Required)
 
-1. Download **`Moler-1.0.9-universal.dmg`** from [GitHub Releases](https://github.com/sinaghodsi93/moler/releases/latest).
+1. Download **`Moler-1.0.10-universal.dmg`** from [GitHub Releases](https://github.com/sinaghodsi93/moler/releases/latest).
 2. Open the DMG and drag **Moler.app** into **Applications**.
 3. Open **Moler** from Applications or Spotlight.
 
@@ -68,7 +69,7 @@ Because Moler is free open-source software without a paid Apple Developer ID not
 # 1. Build Universal Moler.app (arm64 + x86_64) with bundled Universal Mole engine
 ./Scripts/build-app.sh
 
-# 2. Package drag-to-install Universal DMG into ~/Downloads/Moler-1.0.9-universal.dmg
+# 2. Package drag-to-install Universal DMG into ~/Downloads/Moler-1.0.10-universal.dmg
 ./Scripts/package-dmg.sh
 
 # 3. Install Moler.app into /Applications and register with LaunchServices

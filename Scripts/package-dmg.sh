@@ -11,7 +11,7 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
     "$ROOT_DIR/Scripts/build-app.sh"
 fi
 
-VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo "1.0.9")"
+VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP_BUNDLE/Contents/Info.plist" 2>/dev/null || echo "1.0.10")"
 DMG_OUTPUT="$HOME/Downloads/Moler-${VERSION}-universal.dmg"
 VOLUME_NAME="Install Moler $VERSION"
 

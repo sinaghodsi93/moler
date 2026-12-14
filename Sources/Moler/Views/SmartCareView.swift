@@ -70,12 +70,7 @@ struct SmartCareView: View {
                     }.buttonStyle(.plain).font(DS.Font.captionStrong).foregroundStyle(DS.Colors.textSecondary)
                 }
                 MacReadings(telemetry: state.telemetry) { state.selectedSection = $0 }
-                if !state.hasFullDiskAccess {
-                    Button { state.openFullDiskAccessSettings() } label: {
-                        Label("Some folders are private. Review Full Disk Access in Settings.", systemImage: "lock")
-                            .font(DS.Font.caption).foregroundStyle(DS.Colors.textSecondary)
-                    }.buttonStyle(.plain)
-                }
+                ScanAccessToggle()
             }
         }
     }
@@ -96,6 +91,7 @@ struct SmartCareView: View {
                     Spacer()
                     scanButton
                 }
+                ScanAccessToggle()
                 HStack(spacing: 22) {
                     if let score = state.status?.healthScore {
                         DSVisualRingGauge(progress: Double(score) / 100, color: DS.Colors.health(for: score),
@@ -105,7 +101,7 @@ struct SmartCareView: View {
                     VStack(alignment: .leading, spacing: 5) {
                     Text("\(DS.Format.bytes(junk + clutter)) to review")
                         .font(DS.Font.heroTitle)
-                    Text("Estimated from caches, installers and build files. Nothing was deleted.")
+                    Text(state.reviewedScope.basic ? "Private app data and personal folders skipped. Nothing was deleted." : "Estimated from caches, installers and build files. Nothing was deleted.")
                         .font(DS.Font.body).foregroundStyle(DS.Colors.textSecondary)
                     }
                 }.padding(.vertical, 8)
@@ -208,5 +204,20 @@ private struct ReadingStyle: ButtonStyle {
             .background(.white.opacity(configuration.isPressed ? 0.13 : hovering ? 0.06 : 0),
                         in: RoundedRectangle(cornerRadius: 18))
             .onHover { hovering = $0 }
+    }
+}
+
+struct ScanAccessToggle: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        @Bindable var settings = state
+        if !state.hasFullDiskAccess {
+            Toggle("Include private app data and personal folders", isOn: $settings.expandedScan)
+                .toggleStyle(.checkbox)
+                .font(DS.Font.caption)
+                .help("Applies to Smart Care, Cleanup and Installers & Builds this session. macOS may ask for access again after you quit.")
+                .disabled(state.isSmartScanning || state.isCleanScanning || state.isCleanRunning || state.isScanningInstallers || state.isScanningPurge)
+        }
     }
 }

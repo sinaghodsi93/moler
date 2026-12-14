@@ -76,12 +76,16 @@ struct CleanupScope: Equatable {
     let includeSystem: Bool
     let externalVolume: String?
 
-    init(includeSystem: Bool, externalVolume: String?) {
+    let basic: Bool
+
+    init(includeSystem: Bool, externalVolume: String?, basic: Bool = false) {
+        self.basic = basic && externalVolume == nil && !includeSystem
         self.externalVolume = externalVolume
         self.includeSystem = includeSystem && externalVolume == nil
     }
 
     var label: String {
-        externalVolume ?? (includeSystem ? "This Mac including system caches" : "This Mac")
+        if basic { return "User caches and logs" }
+        return externalVolume ?? (includeSystem ? "This Mac including system caches" : "This Mac")
     }
 }

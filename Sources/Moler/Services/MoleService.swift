@@ -260,10 +260,23 @@ enum MoleService {
 
     // MARK: - Clean (Dry Run & Live)
 
+    private static func cleanupCommand(binaryPath: String, basic: Bool, args: [String]) throws -> (String, [String]) {
+        guard basic else { return (binaryPath, args) }
+        guard let root = MoleLocator.bundledMoleDirectory(),
+              args == ["clean"] || args == ["clean", "--dry-run"],
+              FileManager.default.isReadableFile(atPath: root + "/bin/basic-clean.sh") else {
+            throw NSError(domain: "Moler.Cleanup", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "The built-in cache scanner is unavailable. Reinstall Moler to restore it."
+            ])
+        }
+        return ("/bin/bash", [root + "/bin/basic-clean.sh"] + args.dropFirst())
+    }
+
     static func runCleanDryRun(
         binaryPath: String,
         includeSystem: Bool,
         externalVolume: String? = nil,
+        basic: Bool = false,
         onLine: (@Sendable (String) -> Void)? = nil
     ) async throws -> CleanPreviewReport {
         if includeSystem && externalVolume == nil {
@@ -276,19 +289,38 @@ enum MoleService {
         }
 
         let url = URL(fileURLWithPath: ConfigManager.cleanPreviewListPath)
-        let previous = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        let res = try await ShellRunner.run(executable: binaryPath, arguments: args, onLine: onLine)
+        let command = try cleanupCommand(binaryPath: binaryPath, basic: basic, args: args)
+        let previous = try previewModificationDate(url)
+        let res = try await ShellRunner.run(executable: command.0, arguments: command.1, onLine: onLine)
         return try validatedPreview(result: res, file: url, previous: previous)
     }
 
+    // URL.resourceValues can reuse the timestamp cached before the dry run.
+    private static func previewModificationDate(_ file: URL) throws -> Date? {
+        do {
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            guard let date = attributes[.modificationDate] as? Date else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            return date
+        } catch CocoaError.fileReadNoSuchFile {
+            return nil
+        }
+    }
+
     static func validatedPreview(result: CommandResult, file: URL, previous: Date?) throws -> CleanPreviewReport {
-        let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-        guard result.exitCode == 0, modified != nil, modified != previous,
-              let content = try? String(contentsOf: file, encoding: .utf8),
-              content.hasPrefix("# Mole Cleanup Preview") else {
-            throw NSError(domain: "Moler.Cleanup", code: 1, userInfo: [
-                NSLocalizedDescriptionKey: "Mole couldn’t create a new cleanup preview. Check folder access and scan again."
-            ])
+        func failure(_ message: String) -> NSError {
+            NSError(domain: "Moler.Cleanup", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        guard result.exitCode == 0 else {
+            throw failure("Mole stopped before the preview finished (exit \(result.exitCode)). Scan again.")
+        }
+        guard let modified = try previewModificationDate(file), modified != previous else {
+            throw failure("Mole didn’t update the cleanup report. Scan again to get a fresh preview.")
+        }
+        let content = try String(contentsOf: file, encoding: .utf8)
+        guard content.hasPrefix("# Mole Cleanup Preview") else {
+            throw failure("Moler couldn’t recognize the cleanup report. Scan again.")
         }
         return parseCleanPreview(content: content, rawOutput: ShellRunner.stripANSI(result.stdout))
     }
@@ -297,6 +329,7 @@ enum MoleService {
         binaryPath: String,
         includeSystem: Bool,
         externalVolume: String? = nil,
+        basic: Bool = false,
         onLine: (@Sendable (String) -> Void)? = nil
     ) async throws -> CleanRunSummary {
         if includeSystem && externalVolume == nil {
@@ -308,7 +341,8 @@ enum MoleService {
             args.append(contentsOf: ["--external", vol])
         }
 
-        let res = try await ShellRunner.run(executable: binaryPath, arguments: args, onLine: onLine)
+        let command = try cleanupCommand(binaryPath: binaryPath, basic: basic, args: args)
+        let res = try await ShellRunner.run(executable: command.0, arguments: command.1, onLine: onLine)
         let cleanOutput = ShellRunner.stripANSI(res.stdout)
 
         var heading = res.exitCode == 0 ? "Cleanup Complete" : "Cleanup Incomplete"
@@ -677,13 +711,13 @@ enum MoleService {
 
     // MARK: - Installers (Resilient per-folder scan matching Mole's 12 roots)
 
-    static func scanInstallers() async -> [InstallerFileItem] {
+    static func scanInstallers(basic: Bool) async -> [InstallerFileItem] {
         await Task.detached(priority: .userInitiated) {
-            scanInstallersSync()
+            scanInstallersSync(basic: basic)
         }.value
     }
 
-    private static func scanInstallersSync() -> [InstallerFileItem] {
+    private static func scanInstallersSync(basic: Bool) -> [InstallerFileItem] {
             let home = NSHomeDirectory()
             let hasFDA = checkFullDiskAccess()
             var roots: [(String, String)] = [
@@ -699,7 +733,9 @@ enum MoleService {
             ]
             // Only probe protected app containers when Full Disk Access is already granted
             // so macOS never interrupts the user with repeated "access data from other apps" dialogs.
-            if hasFDA {
+            if basic {
+                roots.removeAll { !["Public", "Shared", "Homebrew"].contains($0.1) }
+            } else if hasFDA {
                 roots.append(("\(home)/Library/Containers/com.apple.mail/Data/Library/Mail Downloads", "Mail"))
                 roots.append(("\(home)/Library/Application Support/Telegram Desktop", "Telegram"))
             }

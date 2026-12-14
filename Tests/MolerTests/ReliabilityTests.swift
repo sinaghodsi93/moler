@@ -32,6 +32,42 @@ final class ReliabilityTests: XCTestCase {
         XCTAssertEqual(report.totalItems, 3)
     }
 
+    func testRepeatedPreviewReadsReplacementDespiteCachedURLMetadata() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let result = CommandResult(stdout: "", stderr: "", exitCode: 0)
+        try "# Mole Cleanup Preview - old".write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1000)], ofItemAtPath: file.path)
+        let previous = try XCTUnwrap(file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+        try "# Mole Cleanup Preview - new\n=== Logs ===\n/log  # 4 MB, 2 items"
+            .write(to: file, atomically: true, encoding: .utf8)
+
+        let preview = try MoleService.validatedPreview(result: result, file: file, previous: previous)
+        XCTAssertEqual(preview.totalItems, 2)
+        XCTAssertEqual(preview.totalBytes, 4_000_000)
+        let current = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date)
+        XCTAssertThrowsError(try MoleService.validatedPreview(result: result, file: file, previous: current))
+    }
+
+    @MainActor func testBasicScanScopeAndChangingAccess() {
+        let state = AppState()
+        state.hasFullDiskAccess = false
+        XCTAssertTrue(state.basicScan)
+        state.expandedScan = true
+        XCTAssertFalse(state.basicScan)
+        state.cleanIncludeSystem = true
+        state.smartScanCompletedAt = Date()
+        state.expandedScan = false
+        XCTAssertFalse(state.cleanIncludeSystem)
+        XCTAssertNil(state.smartScanCompletedAt)
+        XCTAssertTrue(CleanupScope(includeSystem: false, externalVolume: nil, basic: true).basic)
+        XCTAssertFalse(CleanupScope(includeSystem: false, externalVolume: "/Volumes/Test", basic: true).basic)
+        XCTAssertFalse(CleanupScope(includeSystem: true, externalVolume: nil, basic: true).basic)
+        for path in ["Desktop", "Documents", "Downloads", "Library/Containers", "Library/CloudStorage", "Projects/../Documents", "ProjectsBackup"] {
+            XCTAssertFalse(ConfigManager.isBasicProjectRoot(NSHomeDirectory() + "/" + path))
+        }
+    }
+
     func testTelemetryFragmentsAndRestart() {
         let old = StatusLineDecoder()
         XCTAssertTrue(old.consume(Data("{\"health_score\":".utf8)).isEmpty)

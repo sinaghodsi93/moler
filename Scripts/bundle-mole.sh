@@ -57,9 +57,7 @@ echo "    All 4 binary SHA-256 checksums verified."
 MOLE_SCRIPTS_SRC=""
 for candidate in \
     "/opt/homebrew/Cellar/mole/${MOLE_VERSION}/libexec" \
-    "/usr/local/Cellar/mole/${MOLE_VERSION}/libexec" \
-    "/opt/homebrew/opt/mole/libexec" \
-    "/usr/local/opt/mole/libexec"; do
+    "/usr/local/Cellar/mole/${MOLE_VERSION}/libexec"; do
     if [[ -f "$candidate/mole" && -d "$candidate/lib" && -d "$candidate/bin" ]]; then
         MOLE_SCRIPTS_SRC="$candidate"
         break

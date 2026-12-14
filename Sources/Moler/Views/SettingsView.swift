@@ -151,7 +151,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Include System Caches by Default")
                                     .font(DS.Font.bodyStrong)
-                                Text("Pre-enable Admin system cache & snapshot cleaning in System Junk.")
+                                Text("Include system caches when scanning beyond user caches and logs. Requires admin approval.")
                                     .font(DS.Font.caption)
                                     .foregroundStyle(DS.Colors.textSecondary)
                             }
@@ -160,7 +160,7 @@ struct SettingsView: View {
                                 .labelsHidden()
                                 .toggleStyle(.switch)
                                 .onChange(of: prefs.defaultIncludeSystemCaches) { _, val in
-                                    state.cleanIncludeSystem = val
+                                    state.cleanIncludeSystem = val && !state.basicScan
                                 }
                         }
 

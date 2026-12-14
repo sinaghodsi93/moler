@@ -180,6 +180,13 @@ enum ConfigManager {
 
     // MARK: - Purge Paths
 
+    static func isBasicProjectRoot(_ path: String) -> Bool {
+        let url = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
+        let localRoots = defaultPurgePaths.filter { !$0.hasSuffix("/Library/CloudStorage") }
+        guard localRoots.contains(where: { url.path == $0 || url.path.hasPrefix($0 + "/") }) else { return false }
+        return url.resolvingSymlinksInPath().path == url.path
+    }
+
     static func loadPurgePaths() -> [String] {
         if let content = try? String(contentsOfFile: purgePathsFile, encoding: .utf8) {
             let paths = content

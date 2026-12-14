@@ -52,7 +52,7 @@ struct SystemJunkView: View {
 
     private var readyHeroStage: some View {
         @Bindable var settings = state
-        let target = CleanupScope(includeSystem: state.cleanIncludeSystem, externalVolume: selectedExternalVolume)
+        let target = CleanupScope(includeSystem: state.cleanIncludeSystem, externalVolume: selectedExternalVolume, basic: state.basicScan)
         return WorkshopScene(section: .systemJunk, headline: "Sort out\nthe clutter.",
                              explanation: selectedExternalVolume == nil
                                 ? "Preview app caches, logs and leftover files. Protect the ones you want to keep."
@@ -66,15 +66,23 @@ struct SystemJunkView: View {
                 if let error = state.cleanError {
                     Text(error).font(DS.Font.captionStrong).foregroundStyle(DS.Colors.warning).lineLimit(2)
                 }
-                Text("Scan options").font(DS.Font.sectionTitle)
+                HStack {
+                    Text("Scan options").font(DS.Font.sectionTitle)
+                    Spacer()
+                    if selectedExternalVolume == nil { ScanAccessToggle() }
+                }
                 HStack(spacing: 14) {
                     Image(systemName: selectedExternalVolume == nil ? "desktopcomputer" : "externaldrive.fill")
                         .font(.title2).foregroundStyle(DS.Colors.brandSecondary)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(target.label).font(DS.Font.bodyStrong).lineLimit(1).truncationMode(.middle)
                         if selectedExternalVolume == nil {
-                            Toggle("Include system caches (admin)", isOn: $settings.cleanIncludeSystem)
-                                .font(DS.Font.caption)
+                            if state.basicScan {
+                                Text("Private folders skipped").font(DS.Font.caption)
+                            } else {
+                                Toggle("Include system caches (admin)", isOn: $settings.cleanIncludeSystem)
+                                    .font(DS.Font.caption)
+                            }
                         } else {
                             Text("External drive only").font(DS.Font.caption)
                         }
@@ -149,7 +157,7 @@ struct SystemJunkView: View {
                 Task {
                     await state.scanSystemJunk(
                         includeSystem: state.reviewedScope.includeSystem,
-                        externalVolume: state.reviewedScope.externalVolume
+                        externalVolume: state.reviewedScope.externalVolume, basic: state.reviewedScope.basic
                     )
                 }
             }
@@ -195,7 +203,7 @@ struct SystemJunkView: View {
                             Task {
                                 await state.scanSystemJunk(
                                     includeSystem: state.reviewedScope.includeSystem,
-                                    externalVolume: state.reviewedScope.externalVolume
+                                    externalVolume: state.reviewedScope.externalVolume, basic: state.reviewedScope.basic
                                 )
                             }
                         } label: {

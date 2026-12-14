@@ -96,6 +96,18 @@ final class AppState {
     var lastFreedRAMMessage: String? = nil
 
     // System Junk (`mo clean`)
+    // An expanded scan is a per-session choice. A folder prompt does not
+    // confer lasting access to another app’s private data.
+    var expandedScan = false {
+        didSet {
+            guard oldValue != expandedScan else { return }
+            cleanIncludeSystem = !basicScan && preferences.defaultIncludeSystemCaches
+            resetCleanup()
+            installers = []
+            purgeArtifacts = []
+        }
+    }
+    var basicScan: Bool { !hasFullDiskAccess && !expandedScan }
     var cleanIncludeSystem: Bool = false
     var isCleanScanning: Bool = false
     var isCleanRunning: Bool = false
@@ -180,7 +192,7 @@ final class AppState {
 
         // 1. Instant (< 2ms, zero subprocesses) initial state & native telemetry
         hasFullDiskAccess = MoleService.checkFullDiskAccess()
-        cleanIncludeSystem = preferences.defaultIncludeSystemCaches
+        cleanIncludeSystem = !basicScan && preferences.defaultIncludeSystemCaches
         syncOptimizeSkipState()
         purgePaths = ConfigManager.loadPurgePaths()
         telemetry.ingest(nativeSampler.sample())
@@ -404,7 +416,7 @@ final class AppState {
 
     // MARK: - System Junk
 
-    func scanSystemJunk(includeSystem: Bool? = nil, externalVolume: String? = nil, smart: Bool = false) async {
+    func scanSystemJunk(includeSystem: Bool? = nil, externalVolume: String? = nil, basic: Bool? = nil, smart: Bool = false) async {
         guard envInfo.isInstalled, !isCleanScanning, !isCleanRunning, !isSmartScanning || smart else { return }
         cleanPreview = nil
         cleanLastSummary = nil
@@ -412,13 +424,14 @@ final class AppState {
         isCleanScanning = true
         cleanError = nil
         cleanLiveLines = []
-        let scope = CleanupScope(includeSystem: includeSystem ?? cleanIncludeSystem, externalVolume: externalVolume)
+        let scope = CleanupScope(includeSystem: includeSystem ?? cleanIncludeSystem, externalVolume: externalVolume, basic: basic ?? basicScan)
 
         do {
             let report = try await MoleService.runCleanDryRun(
                 binaryPath: envInfo.binaryPath,
                 includeSystem: scope.includeSystem,
-                externalVolume: externalVolume
+                externalVolume: externalVolume,
+                basic: scope.basic
             ) { [weak self] line in
                 Task { @MainActor [weak self] in
                     self?.appendCleanLine(line)
@@ -447,7 +460,8 @@ final class AppState {
             let summary = try await MoleService.runCleanLive(
                 binaryPath: envInfo.binaryPath,
                 includeSystem: reviewedScope.includeSystem,
-                externalVolume: reviewedScope.externalVolume
+                externalVolume: reviewedScope.externalVolume,
+                basic: reviewedScope.basic
             ) { [weak self] line in
                 Task { @MainActor [weak self] in
                     self?.appendCleanLine(line)
@@ -840,7 +854,7 @@ final class AppState {
         guard !isScanningInstallers else { return }
         isScanningInstallers = true
         installerBannerMessage = nil
-        installers = await MoleService.scanInstallers()
+        installers = await MoleService.scanInstallers(basic: basicScan)
         isScanningInstallers = false
     }
 
@@ -862,7 +876,8 @@ final class AppState {
         isScanningPurge = true
         purgeBannerMessage = nil
         purgePaths = ConfigManager.loadPurgePaths()
-        purgeArtifacts = await MoleService.scanPurgeArtifacts(roots: purgePaths)
+        let roots = basicScan ? purgePaths.filter(ConfigManager.isBasicProjectRoot) : purgePaths
+        purgeArtifacts = await MoleService.scanPurgeArtifacts(roots: roots)
         isScanningPurge = false
     }
 

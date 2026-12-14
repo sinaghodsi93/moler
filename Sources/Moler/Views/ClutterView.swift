@@ -39,6 +39,7 @@ struct ClutterView: View {
             .padding(.top, DS.Space.page)
             .padding(.bottom, DS.Space.md)
 
+            ScanAccessToggle().padding(.bottom, 6)
             Divider()
 
             if activeTab == .installers {
@@ -121,7 +122,7 @@ struct ClutterView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("Installer Packages Found")
                                     .font(DS.Font.sectionTitle)
-                                Text("Scans Downloads, Desktop, Documents, Homebrew cache, Mail & Telegram for .dmg, .pkg, .mpkg, .iso, .xip & installer .zip files.")
+                                Text(state.basicScan ? "Checks Public, Shared and Homebrew. Enable personal folders and rescan to include Downloads." : "Scans Downloads, Desktop, Documents, Homebrew cache, Mail & Telegram for .dmg, .pkg, .mpkg, .iso, .xip & installer .zip files.")
                                     .font(DS.Font.caption)
                                     .foregroundStyle(DS.Colors.textSecondary)
                             }
